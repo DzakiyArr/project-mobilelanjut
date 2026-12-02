@@ -1,0 +1,181 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+
+/// Exception thrown when an API or network call fails.
+class ApiException implements Exception {
+  const ApiException(
+    this.message, {
+    this.statusCode,
+    this.fieldErrors = const <String, String>{},
+  });
+
+  final String message;
+  final int? statusCode;
+  final Map<String, String> fieldErrors;
+
+  bool get isUnauthorized => statusCode == 401;
+
+  @override
+  String toString() => 'ApiException($statusCode): $message';
+}
+
+/// Shared REST client for Mola Store (`https://mola.forloop.my.id/api`).
+class ApiClient {
+  ApiClient({http.Client? httpClient})
+      : _httpClient = httpClient ?? http.Client();
+
+  static const String baseUrl = 'https://mola.forloop.my.id/api';
+  static const String serverOrigin = 'https://mola.forloop.my.id';
+  static const String apiKey = 'moL@-2026';
+  static const Duration timeout = Duration(seconds: 20);
+
+  final http.Client _httpClient;
+
+  static String? resolveAssetUrl(String? path) {
+    if (path == null || path.trim().isEmpty) return null;
+    final trimmed = path.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    return trimmed.startsWith('/')
+        ? '$serverOrigin$trimmed'
+        : '$serverOrigin/storage/$trimmed';
+  }
+
+  Uri _uri(String path) => Uri.parse('$baseUrl$path');
+
+  Map<String, String> _headers({String? token, bool isJson = false}) {
+    return <String, String>{
+      HttpHeaders.acceptHeader: 'application/json',
+      'api-key': apiKey,
+      if (isJson)
+        HttpHeaders.contentTypeHeader: 'application/json; charset=UTF-8',
+      if (token != null && token.trim().isNotEmpty)
+        HttpHeaders.authorizationHeader: 'Bearer ${token.trim()}',
+    };
+  }
+
+  Future<Map<String, dynamic>> get(String path, {String? token}) => _run(
+        () => _httpClient.get(_uri(path), headers: _headers(token: token)),
+      );
+
+  Future<Map<String, dynamic>> post(
+    String path, {
+    String? token,
+    Map<String, dynamic>? body,
+  }) =>
+      _run(
+        () => _httpClient.post(
+          _uri(path),
+          headers: _headers(token: token, isJson: true),
+          body: body != null ? jsonEncode(body) : null,
+        ),
+      );
+
+  Future<Map<String, dynamic>> put(
+    String path, {
+    String? token,
+    Map<String, dynamic>? body,
+  }) =>
+      _run(
+        () => _httpClient.put(
+          _uri(path),
+          headers: _headers(token: token, isJson: true),
+          body: body != null ? jsonEncode(body) : null,
+        ),
+      );
+
+  Future<Map<String, dynamic>> delete(String path, {String? token}) => _run(
+        () => _httpClient.delete(_uri(path), headers: _headers(token: token)),
+      );
+
+  /// Sends `multipart/form-data` without setting JSON `Content-Type` so the
+  /// HTTP client automatically generates the multipart boundary.
+  Future<Map<String, dynamic>> postMultipartFile(
+    String path, {
+    required String token,
+    required String fieldName,
+    required List<int> fileBytes,
+    required String filename,
+    MediaType? contentType,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri(path))
+      ..headers.addAll(_headers(token: token))
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          fieldName,
+          fileBytes,
+          filename: filename,
+          contentType: contentType,
+        ),
+      );
+
+    try {
+      final streamed = await _httpClient.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed);
+      return _decodeResponse(response);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException('Koneksi ke server melebihi batas waktu.');
+    } on SocketException {
+      throw const ApiException('Tidak dapat terhubung ke server.');
+    } on http.ClientException catch (e) {
+      throw ApiException('Kesalahan jaringan: ${e.message}');
+    }
+  }
+
+  Future<Map<String, dynamic>> _run(
+    Future<http.Response> Function() send,
+  ) async {
+    try {
+      final response = await send().timeout(timeout);
+      return _decodeResponse(response);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException('Koneksi ke server melebihi batas waktu.');
+    } on SocketException {
+      throw const ApiException('Tidak dapat terhubung ke server.');
+    } on http.ClientException catch (e) {
+      throw ApiException('Kesalahan jaringan: ${e.message}');
+    }
+  }
+
+  Map<String, dynamic> _decodeResponse(http.Response response) {
+    final body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
+    final payload =
+        body is Map<String, dynamic> ? body : <String, dynamic>{};
+
+    final ok = response.statusCode >= 200 && response.statusCode < 300;
+    if (ok && payload['success'] != false) {
+      return payload;
+    }
+
+    final rawErrors = payload['errors'];
+    final fieldErrors = <String, String>{};
+    if (rawErrors is Map<String, dynamic>) {
+      for (final entry in rawErrors.entries) {
+        final value = entry.value;
+        if (value is List && value.isNotEmpty) {
+          fieldErrors[entry.key] = value.first.toString();
+        } else if (value != null) {
+          fieldErrors[entry.key] = value.toString();
+        }
+      }
+    }
+
+    final message = (payload['message'] as String?)?.trim();
+    throw ApiException(
+      (message != null && message.isNotEmpty)
+          ? message
+          : 'Permintaan gagal (${response.statusCode}).',
+      statusCode: response.statusCode,
+      fieldErrors: fieldErrors,
+    );
+  }
+}
