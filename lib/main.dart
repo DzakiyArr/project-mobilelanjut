@@ -11,6 +11,7 @@ import 'view_models/auth_view_model.dart';
 import 'view_models/profile_view_model.dart';
 import 'views/login_view.dart';
 import 'views/profile_view.dart';
+import 'views/register_view.dart';
 
 class AppPalette {
   const AppPalette._();
@@ -162,6 +163,32 @@ class MolaStoreApp extends StatelessWidget {
                 onLoginSuccess: () {
                   context.read<ProfileViewModel>().loadProfile();
                   Navigator.of(context).pushReplacementNamed('/profile');
+                },
+                onRegisterTap: () async {
+                  await Navigator.of(context).pushNamed('/register');
+                  if (context.mounted) {
+                    context.read<AuthViewModel>().clearFeedback();
+                  }
+                },
+              ),
+          '/register': (context) => RegisterView(
+                onRegisterSuccess: (response) {
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  } else {
+                    Navigator.of(context).pushReplacementNamed('/login');
+                  }
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(response.message)));
+                },
+                onLoginTap: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  } else {
+                    Navigator.of(context).pushReplacementNamed('/login');
+                  }
                 },
               ),
           '/profile': (context) => ProfileView(
