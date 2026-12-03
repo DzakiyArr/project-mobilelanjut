@@ -12,6 +12,7 @@ import 'view_models/profile_view_model.dart';
 import 'views/login_view.dart';
 import 'views/profile_view.dart';
 import 'views/register_view.dart';
+import 'views/splash_view.dart';
 
 class AppPalette {
   const AppPalette._();
@@ -38,12 +39,16 @@ class MolaStoreApp extends StatelessWidget {
     this.tokenStorage,
     this.onPickAvatar,
     this.onLoggedOut,
+    this.initialRoute = '/splash',
+    this.splashDuration = const Duration(milliseconds: 2800),
   });
 
   final ApiClient? apiClient;
   final TokenStorage? tokenStorage;
   final AvatarFilePicker? onPickAvatar;
   final VoidCallback? onLoggedOut;
+  final String initialRoute;
+  final Duration splashDuration;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +70,56 @@ class MolaStoreApp extends StatelessWidget {
           bodyColor: AppPalette.ink,
           displayColor: AppPalette.ink,
         );
+
+    final appRoutes = <String, WidgetBuilder>{
+      '/splash': (context) => SplashView(
+            duration: splashDuration,
+            onCompleted: () {
+              Navigator.of(context).pushReplacementNamed('/login');
+            },
+          ),
+      '/login': (context) => LoginView(
+            onLoginSuccess: () {
+              context.read<ProfileViewModel>().loadProfile();
+              Navigator.of(context).pushReplacementNamed('/profile');
+            },
+            onRegisterTap: () async {
+              await Navigator.of(context).pushNamed('/register');
+              if (context.mounted) {
+                context.read<AuthViewModel>().clearFeedback();
+              }
+            },
+          ),
+      '/register': (context) => RegisterView(
+            onRegisterSuccess: (response) {
+              final messenger = ScaffoldMessenger.of(context);
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                Navigator.of(context).pushReplacementNamed('/login');
+              }
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(response.message)));
+            },
+            onLoginTap: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                Navigator.of(context).pushReplacementNamed('/login');
+              }
+            },
+          ),
+      '/profile': (context) => ProfileView(
+            profileViewModel: context.read<ProfileViewModel>(),
+            onPickAvatar: onPickAvatar,
+            onLoggedOut: () {
+              onLoggedOut?.call();
+              Navigator.of(context)
+                  .pushNamedAndRemoveUntil('/login', (_) => false);
+            },
+          ),
+    };
 
     return MultiProvider(
       providers: [
@@ -157,50 +212,19 @@ class MolaStoreApp extends StatelessWidget {
             ),
           ),
         ),
-        initialRoute: '/login',
-        routes: {
-          '/login': (context) => LoginView(
-                onLoginSuccess: () {
-                  context.read<ProfileViewModel>().loadProfile();
-                  Navigator.of(context).pushReplacementNamed('/profile');
-                },
-                onRegisterTap: () async {
-                  await Navigator.of(context).pushNamed('/register');
-                  if (context.mounted) {
-                    context.read<AuthViewModel>().clearFeedback();
-                  }
-                },
-              ),
-          '/register': (context) => RegisterView(
-                onRegisterSuccess: (response) {
-                  final messenger = ScaffoldMessenger.of(context);
-                  if (Navigator.of(context).canPop()) {
-                    Navigator.of(context).pop();
-                  } else {
-                    Navigator.of(context).pushReplacementNamed('/login');
-                  }
-                  messenger
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(content: Text(response.message)));
-                },
-                onLoginTap: () {
-                  if (Navigator.of(context).canPop()) {
-                    Navigator.of(context).pop();
-                  } else {
-                    Navigator.of(context).pushReplacementNamed('/login');
-                  }
-                },
-              ),
-          '/profile': (context) => ProfileView(
-                profileViewModel: context.read<ProfileViewModel>(),
-                onPickAvatar: onPickAvatar,
-                onLoggedOut: () {
-                  onLoggedOut?.call();
-                  Navigator.of(context)
-                      .pushNamedAndRemoveUntil('/login', (_) => false);
-                },
-              ),
+        initialRoute: initialRoute,
+        onGenerateInitialRoutes: (String requestedRoute) {
+          final startRoute =
+              initialRoute == '/splash' ? '/splash' : requestedRoute;
+          final builder = appRoutes[startRoute] ?? appRoutes['/splash']!;
+          return <Route<dynamic>>[
+            MaterialPageRoute<void>(
+              settings: RouteSettings(name: startRoute),
+              builder: builder,
+            ),
+          ];
         },
+        routes: appRoutes,
       ),
     );
   }
