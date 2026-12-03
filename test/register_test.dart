@@ -100,6 +100,7 @@ void main() {
       MolaStoreApp(
         apiClient: ApiClient(httpClient: mockClient),
         tokenStorage: _MemoryTokenStorage(),
+        initialRoute: '/login',
       ),
     );
     await tester.pumpAndSettle();
@@ -192,6 +193,7 @@ void main() {
       MolaStoreApp(
         apiClient: ApiClient(httpClient: mockClient),
         tokenStorage: _MemoryTokenStorage(),
+        initialRoute: '/login',
       ),
     );
     await tester.pumpAndSettle();
