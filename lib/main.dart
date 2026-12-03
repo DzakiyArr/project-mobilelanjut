@@ -3,12 +3,15 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api_client.dart';
+import 'repositories/auth_repository.dart';
 import 'repositories/profile_repository.dart';
+import 'services/auth_service.dart';
 import 'services/profile_service.dart';
+import 'view_models/auth_view_model.dart';
 import 'view_models/profile_view_model.dart';
+import 'views/login_view.dart';
 import 'views/profile_view.dart';
 
-/// Mola Store design system colors (`#A9FFF7` & `#F3F7F0`).
 class AppPalette {
   const AppPalette._();
 
@@ -43,9 +46,16 @@ class MolaStoreApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repository = ProfileRepository(
-      service: ProfileService(apiClient: apiClient ?? ApiClient()),
-      tokenStorage: tokenStorage ?? SharedPrefsTokenStorage(),
+    final client = apiClient ?? ApiClient();
+    final storage = tokenStorage ?? SharedPrefsTokenStorage();
+
+    final profileRepository = ProfileRepository(
+      service: ProfileService(apiClient: client),
+      tokenStorage: storage,
+    );
+    final authRepository = AuthRepository(
+      service: AuthService(apiClient: client),
+      tokenStorage: storage,
     );
 
     final fontFamily = GoogleFonts.outfit().fontFamily;
@@ -55,8 +65,15 @@ class MolaStoreApp extends StatelessWidget {
           displayColor: AppPalette.ink,
         );
 
-    return ChangeNotifierProvider<ProfileViewModel>(
-      create: (_) => ProfileViewModel(repository: repository),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ProfileViewModel>(
+          create: (_) => ProfileViewModel(repository: profileRepository),
+        ),
+        ChangeNotifierProvider<AuthViewModel>(
+          create: (_) => AuthViewModel(repository: authRepository),
+        ),
+      ],
       child: MaterialApp(
         title: 'Mola Store - Profil',
         debugShowCheckedModeBanner: false,
@@ -139,13 +156,24 @@ class MolaStoreApp extends StatelessWidget {
             ),
           ),
         ),
-        home: Builder(
-          builder: (context) => ProfileView(
-            profileViewModel: context.read<ProfileViewModel>(),
-            onPickAvatar: onPickAvatar,
-            onLoggedOut: onLoggedOut,
-          ),
-        ),
+        initialRoute: '/login',
+        routes: {
+          '/login': (context) => LoginView(
+                onLoginSuccess: () {
+                  context.read<ProfileViewModel>().loadProfile();
+                  Navigator.of(context).pushReplacementNamed('/profile');
+                },
+              ),
+          '/profile': (context) => ProfileView(
+                profileViewModel: context.read<ProfileViewModel>(),
+                onPickAvatar: onPickAvatar,
+                onLoggedOut: () {
+                  onLoggedOut?.call();
+                  Navigator.of(context)
+                      .pushNamedAndRemoveUntil('/login', (_) => false);
+                },
+              ),
+        },
       ),
     );
   }
