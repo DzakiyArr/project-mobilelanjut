@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
 import '../models/login_response.dart';
+import '../models/register_response.dart';
 import '../repositories/auth_repository.dart';
 
-/// ViewModel untuk Login (`POST /login`).
+/// ViewModel untuk autentikasi (`POST /login` dan `POST /register`).
 class AuthViewModel extends ChangeNotifier {
   AuthViewModel({required this._repository});
 
@@ -21,6 +22,12 @@ class AuthViewModel extends ChangeNotifier {
 
   Map<String, String> _fieldErrors = const <String, String>{};
   String? fieldError(String field) => _fieldErrors[field];
+
+  void clearFeedback({bool notify = true}) {
+    _errorMessage = null;
+    _fieldErrors = const <String, String>{};
+    if (notify) notifyListeners();
+  }
 
   Future<bool> login({required String email, required String password}) async {
     _isLoading = true;
@@ -42,6 +49,44 @@ class AuthViewModel extends ChangeNotifier {
     } catch (_) {
       _errorMessage = 'Gagal login. Silakan coba lagi.';
       return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<RegisterResponse?> register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    _fieldErrors = const <String, String>{};
+    notifyListeners();
+
+    try {
+      final result = await _repository.register(
+        name: name,
+        email: email,
+        phone: phone,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+      );
+      _user = result.user;
+      return result;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      _fieldErrors = e.fieldErrors;
+      return null;
+    } on FormatException catch (e) {
+      _errorMessage = e.message;
+      return null;
+    } catch (_) {
+      _errorMessage = 'Gagal registrasi. Silakan coba lagi.';
+      return null;
     } finally {
       _isLoading = false;
       notifyListeners();

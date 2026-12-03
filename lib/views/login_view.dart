@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../view_models/auth_view_model.dart';
+import 'register_view.dart';
 import 'widgets/login_background.dart';
 
 class LoginView extends StatefulWidget {
@@ -143,8 +144,25 @@ class _LoginViewState extends State<LoginView> {
                             Text('Belum punya akun?', style: theme.textTheme.bodyMedium),
                             TextButton(
                               onPressed: widget.onRegisterTap ??
-                                  () => ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Halaman daftar belum tersedia')),
+                                  () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (routeContext) => RegisterView(
+                                            onRegisterSuccess: (response) {
+                                              final messenger =
+                                                  ScaffoldMessenger.of(
+                                                      routeContext);
+                                              Navigator.of(routeContext).pop();
+                                              messenger
+                                                ..hideCurrentSnackBar()
+                                                ..showSnackBar(
+                                                  SnackBar(
+                                                    content:
+                                                        Text(response.message),
+                                                  ),
+                                                );
+                                            },
+                                          ),
+                                        ),
                                       ),
                               child: const Text(
                                 'Daftar Sekarang',
