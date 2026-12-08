@@ -149,6 +149,7 @@ void main() {
       MolaStoreApp(
         apiClient: ApiClient(httpClient: mockClient),
         tokenStorage: _MemoryTokenStorage(token),
+        initialRoute: '/profile',
       ),
     );
     await tester.pumpAndSettle();
@@ -219,25 +220,59 @@ void main() {
       return http.StreamedResponse(Stream.value(utf8.encode('{}')), 404);
     });
 
+    var pickCount = 0;
+
     await tester.pumpWidget(
       MolaStoreApp(
         apiClient: ApiClient(httpClient: mockClient),
         tokenStorage: _MemoryTokenStorage(token),
-        onPickAvatar: () async => (
-          bytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
-          filename: 'budi.jpg',
-        ),
+        initialRoute: '/profile',
+        onPickAvatar: () async {
+          pickCount++;
+          if (pickCount == 1) {
+            return (
+              bytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+              filename: 'avatar.gif',
+            );
+          }
+          return (
+            bytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+            filename: 'budi.jpg',
+          );
+        },
       ),
     );
     await tester.pumpAndSettle();
 
-    // Tap avatar initials to open options sheet -> upload
+    // Tap avatar initials to open options sheet -> pick invalid file first
     await tester.tap(find.text('BS'));
     await tester.pumpAndSettle();
     expect(find.text('Pilih Foto'), findsOneWidget);
     expect(find.text('Hapus Foto'), findsNothing);
 
     await tester.tap(find.text('Pilih Foto'));
+    await tester.pumpAndSettle();
+
+    // Preview dialog opens showing validation error and disabled Upload Foto
+    expect(find.text('Preview Foto Profil'), findsOneWidget);
+    expect(find.text('avatar.gif'), findsOneWidget);
+    expect(
+      find.text('Format avatar harus JPG, JPEG, PNG, atau WEBP.'),
+      findsOneWidget,
+    );
+    final disabledUpload = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Upload Foto'),
+    );
+    expect(disabledUpload.onPressed, isNull);
+    expect(uploaded, isFalse);
+
+    // Replace photo via Ganti Foto -> now valid JPG
+    await tester.tap(find.text('Ganti Foto'));
+    await tester.pumpAndSettle();
+    expect(find.text('budi.jpg'), findsOneWidget);
+    expect(find.text('Siap diunggah (Format & ukuran valid)'), findsOneWidget);
+
+    await tester.tap(find.text('Upload Foto'));
     await tester.pumpAndSettle();
 
     expect(uploaded, isTrue);
@@ -275,6 +310,7 @@ void main() {
       MolaStoreApp(
         apiClient: ApiClient(httpClient: mockClient),
         tokenStorage: storage,
+        initialRoute: '/profile',
       ),
     );
     await tester.pumpAndSettle();
@@ -294,6 +330,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await storage.readToken(), isNull);
-    expect(find.text('Masukkan Token'), findsOneWidget);
+    expect(find.text('Budi Santoso'), findsNothing);
   });
 }

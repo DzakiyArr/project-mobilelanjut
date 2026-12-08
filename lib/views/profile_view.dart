@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../main.dart';
 import '../models/user_profile.dart';
+import '../services/profile_service.dart';
 import '../view_models/profile_view_model.dart';
 import 'edit_profile_view.dart';
 import 'widgets/avatar_network_image.dart';
@@ -122,9 +123,15 @@ class _ProfileViewState extends State<ProfileView> {
     final selected = await picker();
     if (selected == null || !mounted) return;
 
+    final confirmed = await _showAvatarPreviewDialog(
+      initialSelection: selected,
+      picker: picker,
+    );
+    if (confirmed == null || !mounted) return;
+
     final ok = await widget.profileViewModel.uploadAvatar(
-      selected.bytes,
-      selected.filename,
+      confirmed.bytes,
+      confirmed.filename,
     );
     if (!mounted) return;
 
@@ -136,6 +143,192 @@ class _ProfileViewState extends State<ProfileView> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
+
+  Future<({Uint8List bytes, String filename})?> _showAvatarPreviewDialog({
+    required ({Uint8List bytes, String filename}) initialSelection,
+    required AvatarFilePicker picker,
+  }) async {
+    var current = initialSelection;
+
+    return showDialog<({Uint8List bytes, String filename})>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final textTheme = Theme.of(context).textTheme;
+            final validationError = ProfileService.validateAvatarFile(
+              current.bytes,
+              current.filename,
+            );
+            final isValid = validationError == null;
+            final ext = current.filename.contains('.')
+                ? current.filename.split('.').last.toUpperCase()
+                : '-';
+
+            return AlertDialog(
+              backgroundColor: AppPalette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              titlePadding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
+              contentPadding: const EdgeInsets.fromLTRB(22, 16, 22, 8),
+              actionsPadding: const EdgeInsets.fromLTRB(22, 8, 22, 18),
+              title: Text(
+                'Preview Foto Profil',
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppPalette.ink,
+                ),
+              ),
+              content: SizedBox(
+                width: 340,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: (isValid ? AppPalette.mint : AppPalette.errorBg)
+                            .withValues(alpha: 0.75),
+                      ),
+                      child: Container(
+                        width: 112,
+                        height: 112,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppPalette.canvas,
+                          border: Border.all(
+                            color: AppPalette.surface,
+                            width: 3,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        alignment: Alignment.center,
+                        child: Image.memory(
+                          current.bytes,
+                          fit: BoxFit.cover,
+                          width: 112,
+                          height: 112,
+                          errorBuilder: (_, _, _) => Text(
+                            'Tidak dapat\ndipratinjau',
+                            textAlign: TextAlign.center,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppPalette.inkMuted,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      current.filename,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppPalette.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$ext • ${_formatFileSize(current.bytes.length)}',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppPalette.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isValid
+                            ? AppPalette.mint.withValues(alpha: 0.45)
+                            : AppPalette.errorBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isValid
+                              ? AppPalette.mint
+                              : AppPalette.errorInk.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        isValid
+                            ? 'Siap diunggah (Format & ukuran valid)'
+                            : validationError,
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: isValid ? AppPalette.ink : AppPalette.errorInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ElevatedButton(
+                      onPressed: isValid
+                          ? () => Navigator.of(dialogContext).pop(current)
+                          : null,
+                      child: const Text('Upload Foto'),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              final next = await picker();
+                              if (next == null || !dialogContext.mounted) {
+                                return;
+                              }
+                              setDialogState(() => current = next);
+                            },
+                            child: const Text('Ganti Foto'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(),
+                            child: const Text(
+                              'Batal',
+                              style: TextStyle(
+                                color: AppPalette.inkMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _deleteAvatar() async {
@@ -754,7 +947,6 @@ class _ProfileCardBackgroundPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Top-left luminous aqua curve
     final topLeftPath = Path()
       ..moveTo(0, 0)
       ..lineTo(w * 0.33, 0)
