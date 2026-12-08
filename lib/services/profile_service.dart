@@ -47,24 +47,37 @@ class ProfileService {
     );
   }
 
+  /// Validates avatar bytes and filename before preview or upload.
+  ///
+  /// Returns `null` when valid, or a user-facing Indonesian error message.
+  static String? validateAvatarFile(Uint8List fileBytes, String filename) {
+    if (fileBytes.isEmpty) {
+      return 'File avatar tidak boleh kosong.';
+    }
+    if (fileBytes.length > maxAvatarBytes) {
+      final sizeMb = (fileBytes.length / (1024 * 1024)).toStringAsFixed(2);
+      return 'Ukuran file $sizeMb MB melebihi batas maksimal 2 MB.';
+    }
+    final ext = filename.contains('.')
+        ? filename.split('.').last.toLowerCase()
+        : '';
+    if (!allowedAvatarExt.contains(ext)) {
+      return 'Format avatar harus JPG, JPEG, PNG, atau WEBP.';
+    }
+    return null;
+  }
+
   /// Uploads avatar via `POST /profile/avatar` (JPG/JPEG/PNG/WEBP, max 2 MB).
   Future<({UserProfile? profile, String message})> uploadAvatar({
     required String token,
     required Uint8List fileBytes,
     required String filename,
   }) async {
-    if (fileBytes.isEmpty) {
-      throw const ApiException('File avatar tidak boleh kosong.');
+    final validationError = validateAvatarFile(fileBytes, filename);
+    if (validationError != null) {
+      throw ApiException(validationError);
     }
-    if (fileBytes.length > maxAvatarBytes) {
-      throw const ApiException('Ukuran file avatar maksimal 2 MB.');
-    }
-    final ext = filename.contains('.')
-        ? filename.split('.').last.toLowerCase()
-        : '';
-    if (!allowedAvatarExt.contains(ext)) {
-      throw const ApiException('Format avatar harus JPG, JPEG, PNG, atau WEBP.');
-    }
+    final ext = filename.split('.').last.toLowerCase();
 
     final mediaType = switch (ext) {
       'png' => MediaType('image', 'png'),
