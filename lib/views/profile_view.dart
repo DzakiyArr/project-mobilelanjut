@@ -947,7 +947,6 @@ class _ProfileCardBackgroundPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Top-left luminous aqua curve
     final topLeftPath = Path()
       ..moveTo(0, 0)
       ..lineTo(w * 0.33, 0)
