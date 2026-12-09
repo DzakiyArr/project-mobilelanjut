@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../main.dart';
+import '../models/product.dart';
+import '../repositories/profile_repository.dart' show TokenStorage;
+import '../view_models/auth_view_model.dart';
+import '../view_models/product_view_model.dart';
+import '../view_models/profile_view_model.dart';
+import 'home_dashboard_view.dart';
+import 'profile_view.dart';
+import 'register_view.dart';
+import 'widgets/login_background.dart';
+
+/// Root marketplace shell with 2 bottom tabs: Home and Profile.
+///
+/// Guests start on Home (All Produk) and can optionally sign in/register from
+/// the header or the Profile tab.
+class MainShellView extends StatefulWidget {
+  const MainShellView({
+    super.key,
+    required this.tokenStorage,
+    this.initialTab = 0,
+    this.onPickAvatar,
+    this.onLoggedOut,
+    this.onProductTap,
+  });
+
+  final TokenStorage tokenStorage;
+  final int initialTab;
+  final AvatarFilePicker? onPickAvatar;
+  final VoidCallback? onLoggedOut;
+  final ValueChanged<Product>? onProductTap;
+
+  @override
+  State<MainShellView> createState() => _MainShellViewState();
+}
+
+class _MainShellViewState extends State<MainShellView> {
+  late int _currentIndex;
+  bool _isAuthenticated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialTab.clamp(0, 1);
+    _refreshAuthStatus();
+  }
+
+  Future<void> _refreshAuthStatus() async {
+    final token = await widget.tokenStorage.readToken();
+    final authed = token != null && token.trim().isNotEmpty;
+    if (mounted && authed != _isAuthenticated) {
+      setState(() => _isAuthenticated = authed);
+    }
+  }
+
+  Future<void> _openLogin({bool switchToProfileOnSuccess = true}) async {
+    context.read<AuthViewModel>().clearFeedback(notify: false);
+    final loggedIn = await Navigator.of(context).pushNamed('/login');
+    await _refreshAuthStatus();
+    if (!mounted) return;
+    if (loggedIn == true || _isAuthenticated) {
+      context.read<ProfileViewModel>().loadProfile();
+      if (switchToProfileOnSuccess) {
+        setState(() => _currentIndex = 1);
+      }
+    }
+  }
+
+  Future<void> _openRegister() async {
+    context.read<AuthViewModel>().clearFeedback(notify: false);
+    final loggedIn = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (routeContext) => RegisterView(
+          onRegisterSuccess: (response) {
+            final messenger = ScaffoldMessenger.of(routeContext);
+            Navigator.of(routeContext).pushReplacementNamed('/login');
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(response.message)));
+          },
+          onLoginTap: () {
+            Navigator.of(routeContext).pushReplacementNamed('/login');
+          },
+        ),
+      ),
+    );
+    await _refreshAuthStatus();
+    if (!mounted) return;
+    if (loggedIn == true || _isAuthenticated) {
+      context.read<ProfileViewModel>().loadProfile();
+      setState(() => _currentIndex = 1);
+    }
+  }
+
+  void _handleLoggedOut() {
+    setState(() => _isAuthenticated = false);
+    widget.onLoggedOut?.call();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Berhasil keluar dari akun.')),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final productVm = context.watch<ProductViewModel>();
+    final profileVm = context.read<ProfileViewModel>();
+
+    return Scaffold(
+      backgroundColor: AppPalette.canvas,
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          HomeDashboardView(
+            productViewModel: productVm,
+            isAuthenticated: _isAuthenticated,
+            onLoginTap: () => _openLogin(switchToProfileOnSuccess: true),
+            onProductTap: widget.onProductTap,
+          ),
+          _isAuthenticated
+              ? ProfileView(
+                  profileViewModel: profileVm,
+                  onPickAvatar: widget.onPickAvatar,
+                  onLoggedOut: _handleLoggedOut,
+                )
+              : _GuestProfileView(
+                  onLoginTap: () => _openLogin(switchToProfileOnSuccess: true),
+                  onRegisterTap: _openRegister,
+                ),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppPalette.surface,
+          border: Border(top: BorderSide(color: AppPalette.border)),
+        ),
+        child: NavigationBar(
+          height: 66,
+          backgroundColor: AppPalette.surface,
+          indicatorColor: AppPalette.mint.withValues(alpha: 0.65),
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) {
+            setState(() => _currentIndex = index);
+            if (index == 1 && _isAuthenticated) {
+              if (profileVm.profile == null && !profileVm.isLoading) {
+                profileVm.loadProfile();
+              }
+            }
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined, color: AppPalette.inkMuted),
+              selectedIcon: Icon(Icons.home_rounded, color: AppPalette.ink),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded, color: AppPalette.inkMuted),
+              selectedIcon: Icon(Icons.person_rounded, color: AppPalette.ink),
+              label: 'Profile',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GuestProfileView extends StatelessWidget {
+  const _GuestProfileView({
+    required this.onLoginTap,
+    required this.onRegisterTap,
+  });
+
+  final VoidCallback onLoginTap;
+  final VoidCallback onRegisterTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Stack(
+      children: [
+        const Positioned.fill(child: LoginBackground()),
+        SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: AppPalette.surface.withValues(alpha: 0.95),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: AppPalette.border),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            color: AppPalette.mint.withValues(alpha: 0.65),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppPalette.border),
+                          ),
+                          child: const Icon(
+                            Icons.person_outline_rounded,
+                            size: 38,
+                            color: AppPalette.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Masuk ke Akun Mola',
+                        textAlign: TextAlign.center,
+                        style: textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppPalette.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Masuk untuk mengakses profil, memperbarui data diri, dan mengatur foto profilmu.',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppPalette.inkMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ElevatedButton(
+                        onPressed: onLoginTap,
+                        child: const Text('Masuk'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: onRegisterTap,
+                        child: const Text('Daftar Sekarang'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

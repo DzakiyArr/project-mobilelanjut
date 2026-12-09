@@ -46,7 +46,26 @@ class ApiClient {
         : '$serverOrigin/storage/$trimmed';
   }
 
-  Uri _uri(String path) => Uri.parse('$baseUrl$path');
+  Uri _uri(String path, [Map<String, dynamic>? queryParameters]) {
+    final baseUri = Uri.parse('$baseUrl$path');
+    if (queryParameters == null || queryParameters.isEmpty) {
+      return baseUri;
+    }
+    final cleaned = <String, String>{};
+    for (final entry in queryParameters.entries) {
+      final value = entry.value?.toString().trim();
+      if (value != null && value.isNotEmpty) {
+        cleaned[entry.key] = value;
+      }
+    }
+    if (cleaned.isEmpty) return baseUri;
+    return baseUri.replace(
+      queryParameters: <String, String>{
+        ...baseUri.queryParameters,
+        ...cleaned,
+      },
+    );
+  }
 
   Map<String, String> _headers({String? token, bool isJson = false}) {
     return <String, String>{
@@ -59,8 +78,16 @@ class ApiClient {
     };
   }
 
-  Future<Map<String, dynamic>> get(String path, {String? token}) => _run(
-        () => _httpClient.get(_uri(path), headers: _headers(token: token)),
+  Future<Map<String, dynamic>> get(
+    String path, {
+    String? token,
+    Map<String, dynamic>? queryParameters,
+  }) =>
+      _run(
+        () => _httpClient.get(
+          _uri(path, queryParameters),
+          headers: _headers(token: token),
+        ),
       );
 
   Future<Map<String, dynamic>> post(
