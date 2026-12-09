@@ -3,18 +3,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api_client.dart';
-import 'models/product.dart';
 import 'repositories/auth_repository.dart';
-import 'repositories/product_repository.dart';
 import 'repositories/profile_repository.dart';
 import 'services/auth_service.dart';
-import 'services/product_service.dart';
 import 'services/profile_service.dart';
 import 'view_models/auth_view_model.dart';
-import 'view_models/product_view_model.dart';
 import 'view_models/profile_view_model.dart';
 import 'views/login_view.dart';
-import 'views/main_shell_view.dart';
 import 'views/profile_view.dart';
 import 'views/register_view.dart';
 import 'views/splash_view.dart';
@@ -44,7 +39,6 @@ class MolaStoreApp extends StatelessWidget {
     this.tokenStorage,
     this.onPickAvatar,
     this.onLoggedOut,
-    this.onProductTap,
     this.initialRoute = '/splash',
     this.splashDuration = const Duration(milliseconds: 2800),
   });
@@ -53,7 +47,6 @@ class MolaStoreApp extends StatelessWidget {
   final TokenStorage? tokenStorage;
   final AvatarFilePicker? onPickAvatar;
   final VoidCallback? onLoggedOut;
-  final ValueChanged<Product>? onProductTap;
   final String initialRoute;
   final Duration splashDuration;
 
@@ -70,9 +63,6 @@ class MolaStoreApp extends StatelessWidget {
       service: AuthService(apiClient: client),
       tokenStorage: storage,
     );
-    final productRepository = ProductRepository(
-      service: ProductService(apiClient: client),
-    );
 
     final fontFamily = GoogleFonts.outfit().fontFamily;
     final textTheme = ThemeData.light().textTheme.apply(
@@ -85,23 +75,13 @@ class MolaStoreApp extends StatelessWidget {
       '/splash': (context) => SplashView(
             duration: splashDuration,
             onCompleted: () {
-              Navigator.of(context).pushReplacementNamed('/home');
+              Navigator.of(context).pushReplacementNamed('/login');
             },
-          ),
-      '/home': (context) => MainShellView(
-            tokenStorage: storage,
-            onPickAvatar: onPickAvatar,
-            onLoggedOut: onLoggedOut,
-            onProductTap: onProductTap,
           ),
       '/login': (context) => LoginView(
             onLoginSuccess: () {
               context.read<ProfileViewModel>().loadProfile();
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop(true);
-              } else {
-                Navigator.of(context).pushReplacementNamed('/profile');
-              }
+              Navigator.of(context).pushReplacementNamed('/profile');
             },
             onRegisterTap: () async {
               await Navigator.of(context).pushNamed('/register');
@@ -149,12 +129,9 @@ class MolaStoreApp extends StatelessWidget {
         ChangeNotifierProvider<AuthViewModel>(
           create: (_) => AuthViewModel(repository: authRepository),
         ),
-        ChangeNotifierProvider<ProductViewModel>(
-          create: (_) => ProductViewModel(repository: productRepository),
-        ),
       ],
       child: MaterialApp(
-        title: 'Mola Mart',
+        title: 'Mola Store - Profil',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
