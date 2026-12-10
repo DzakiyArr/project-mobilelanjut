@@ -64,6 +64,22 @@ class Product {
 
   String get formattedPrice => formatRupiah(price);
 
+  String get formattedWeight {
+    final w = weight;
+    if (w == null || w <= 0) return '-';
+    if (w >= 1000) {
+      final kg = w / 1000;
+      final label = kg == kg.roundToDouble()
+          ? kg.round().toString()
+          : kg.toStringAsFixed(1).replaceAll('.', ',');
+      return '$label kg';
+    }
+    final label = w == w.roundToDouble()
+        ? w.round().toString()
+        : w.toStringAsFixed(1).replaceAll('.', ',');
+    return '$label gr';
+  }
+
   static String formatRupiah(double value) {
     final rounded = value.round();
     final digits = rounded.abs().toString();
@@ -108,6 +124,17 @@ class Product {
           ? ProductCategory.fromJson(rawCategory)
           : null,
     );
+  }
+
+  /// Parses `GET /products/{id}` response (`data` or `data.product`).
+  factory Product.fromDetailApiJson(Map<String, dynamic> json) {
+    final rawData = json['data'];
+    if (rawData is! Map<String, dynamic>) {
+      throw const FormatException('Format detail produk tidak valid.');
+    }
+    final nested = rawData['product'];
+    final productMap = nested is Map<String, dynamic> ? nested : rawData;
+    return Product.fromJson(productMap);
   }
 }
 

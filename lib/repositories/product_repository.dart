@@ -1,7 +1,6 @@
 import '../models/product.dart';
 import '../services/product_service.dart';
 
-/// Repository for fetching paginated product lists.
 class ProductRepository {
   ProductRepository({required this._service});
 
@@ -9,5 +8,9 @@ class ProductRepository {
 
   Future<ProductListResponse> getProducts({int page = 1}) {
     return _service.fetchProducts(page: page);
+  }
+
+  Future<Product> getProductDetail(int id) {
+    return _service.fetchProductDetail(id);
   }
 }
