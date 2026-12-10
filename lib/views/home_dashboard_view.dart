@@ -4,9 +4,8 @@ import '../main.dart';
 import '../models/product.dart';
 import '../view_models/product_view_model.dart';
 import 'widgets/product_card.dart';
+import 'product_detail_view.dart';
 
-/// Main product catalog dashboard (`GET /products`) with infinite-scroll
-/// pagination (10 products per page).
 class HomeDashboardView extends StatefulWidget {
   const HomeDashboardView({
     super.key,
@@ -77,7 +76,19 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 
   void _handleProductTap(Product product) {
-    widget.onProductTap?.call(product);
+    if (widget.onProductTap != null) {
+      widget.onProductTap!(product);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductDetailView(
+          product: product,
+          onFetchDetail: widget.productViewModel.getProductDetail,
+          onCartTap: widget.onCartTap,
+        ),
+      ),
+    );
   }
 
   @override

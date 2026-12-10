@@ -4,8 +4,6 @@ import '../core/api_client.dart';
 import '../models/product.dart';
 import '../repositories/product_repository.dart';
 
-/// ViewModel for the main product dashboard (`GET /products`), managing
-/// infinite-scroll pagination (10 items per page).
 class ProductViewModel extends ChangeNotifier {
   ProductViewModel({required this._repository});
 
@@ -37,8 +35,17 @@ class ProductViewModel extends ChangeNotifier {
   bool get hasMore => _pagination?.hasNextPage ?? false;
 
   int get totalProducts => _pagination?.total ?? _products.length;
+   
+  Future<Product> getProductDetail(int id) async {
+    final detail = await _repository.getProductDetail(id);
+    final index = _products.indexWhere((item) => item.id == detail.id);
+    if (index != -1) {
+      _products[index] = detail;
+      notifyListeners();
+    }
+    return detail;
+  }
 
-  /// Fetches page 1 from `GET /products`.
   Future<void> loadProducts({bool showLoading = true}) async {
     final generation = ++_requestGeneration;
     if (showLoading) {
@@ -74,7 +81,6 @@ class ProductViewModel extends ChangeNotifier {
     }
   }
 
-  /// Appends the next page of products when scrolling near the bottom.
   Future<void> loadMore() async {
     if (_isLoading || _isLoadingMore || !hasMore) return;
 

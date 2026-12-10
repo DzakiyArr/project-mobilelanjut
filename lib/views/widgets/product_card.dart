@@ -4,8 +4,16 @@ import '../../main.dart';
 import '../../models/product.dart';
 import 'product_network_image.dart';
 
-/// Product grid card displaying image, category/stock badge, name, and Rupiah
-/// price. Tapping the card triggers [onTap].
+IconData productCategoryIcon(int? categoryId) => switch (categoryId) {
+      1 => Icons.devices_other_rounded,
+      2 => Icons.checkroom_rounded,
+      3 => Icons.chair_outlined,
+      4 => Icons.watch_outlined,
+      5 => Icons.sports_soccer_outlined,
+      6 => Icons.light_outlined,
+      _ => Icons.shopping_bag_outlined,
+    };
+
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -40,9 +48,12 @@ class ProductCard extends StatelessWidget {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(13),
-                        child: _ProductThumbnail(product: product),
+                      child: Hero(
+                        tag: 'product-image-${product.id}',
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: ProductThumbnail(product: product),
+                        ),
                       ),
                     ),
                     Positioned(
@@ -124,20 +135,17 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-class _ProductThumbnail extends StatelessWidget {
-  const _ProductThumbnail({required this.product});
+class ProductThumbnail extends StatelessWidget {
+  const ProductThumbnail({
+    super.key,
+    required this.product,
+    this.iconCircleSize = 48,
+    this.iconSize = 24,
+  });
 
   final Product product;
-
-  IconData _iconForCategory(int? categoryId) => switch (categoryId) {
-        1 => Icons.devices_other_rounded,
-        2 => Icons.checkroom_rounded,
-        3 => Icons.chair_outlined,
-        4 => Icons.watch_outlined,
-        5 => Icons.sports_soccer_outlined,
-        6 => Icons.light_outlined,
-        _ => Icons.shopping_bag_outlined,
-      };
+  final double iconCircleSize;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -158,17 +166,17 @@ class _ProductThumbnail extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: iconCircleSize,
+            height: iconCircleSize,
             decoration: BoxDecoration(
               color: AppPalette.surface.withValues(alpha: 0.9),
               shape: BoxShape.circle,
               border: Border.all(color: AppPalette.border),
             ),
             child: Icon(
-              _iconForCategory(product.category?.id),
+              productCategoryIcon(product.category?.id),
               color: AppPalette.ink,
-              size: 24,
+              size: iconSize,
             ),
           ),
         ],
