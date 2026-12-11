@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../main.dart';
 import '../models/product.dart';
 import '../view_models/product_view_model.dart';
+import 'widgets/cart_badge_icon.dart';
 import 'widgets/product_card.dart';
 import 'product_detail_view.dart';
 
@@ -13,6 +14,10 @@ class HomeDashboardView extends StatefulWidget {
     required this.isAuthenticated,
     this.onLoginTap,
     this.onCartTap,
+    this.onAddToCart,
+    this.cartCount = 0,
+    this.cartListenable,
+    this.cartCountBuilder,
     this.onProductTap,
   });
 
@@ -20,6 +25,10 @@ class HomeDashboardView extends StatefulWidget {
   final bool isAuthenticated;
   final VoidCallback? onLoginTap;
   final VoidCallback? onCartTap;
+  final void Function(Product product, int quantity)? onAddToCart;
+  final int cartCount;
+  final Listenable? cartListenable;
+  final int Function()? cartCountBuilder;
   final ValueChanged<Product>? onProductTap;
 
   @override
@@ -85,7 +94,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         builder: (_) => ProductDetailView(
           product: product,
           onFetchDetail: widget.productViewModel.getProductDetail,
+          onAddToCart: widget.onAddToCart,
           onCartTap: widget.onCartTap,
+          cartListenable: widget.cartListenable,
+          cartCountBuilder: widget.cartCountBuilder,
         ),
       ),
     );
@@ -121,6 +133,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         _TopHeader(
                           isAuthenticated: widget.isAuthenticated,
                           onLoginTap: widget.onLoginTap,
+                          cartCount: widget.cartCount,
                           onCartTap: widget.onCartTap ??
                               () {
                                 ScaffoldMessenger.of(context)
@@ -270,11 +283,13 @@ class _TopHeader extends StatelessWidget {
     required this.isAuthenticated,
     this.onLoginTap,
     required this.onCartTap,
+    this.cartCount = 0,
   });
 
   final bool isAuthenticated;
   final VoidCallback? onLoginTap;
   final VoidCallback onCartTap;
+  final int cartCount;
 
   @override
   Widget build(BuildContext context) {
@@ -297,14 +312,10 @@ class _TopHeader extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: AppPalette.border),
           ),
-          child: IconButton(
+          child: CartBadgeIcon(
             onPressed: onCartTap,
-            tooltip: 'Keranjang',
-            icon: const Icon(
-              Icons.shopping_cart_outlined,
-              color: AppPalette.ink,
-              size: 21,
-            ),
+            count: cartCount,
+            size: 21,
           ),
         ),
       ],

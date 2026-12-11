@@ -5,6 +5,7 @@ import '../main.dart';
 import '../models/product.dart';
 import '../repositories/profile_repository.dart' show TokenStorage;
 import '../view_models/auth_view_model.dart';
+import '../view_models/cart_view_model.dart';
 import '../view_models/product_view_model.dart';
 import '../view_models/profile_view_model.dart';
 import 'home_dashboard_view.dart';
@@ -70,25 +71,30 @@ class _MainShellViewState extends State<MainShellView> {
 
   Future<void> _openRegister() async {
     context.read<AuthViewModel>().clearFeedback(notify: false);
-    final loggedIn = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
+    final messenger = ScaffoldMessenger.of(context);
+    final nextAction = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
         builder: (routeContext) => RegisterView(
           onRegisterSuccess: (response) {
-            final messenger = ScaffoldMessenger.of(routeContext);
-            Navigator.of(routeContext).pushReplacementNamed('/login');
             messenger
               ..hideCurrentSnackBar()
               ..showSnackBar(SnackBar(content: Text(response.message)));
+            Navigator.of(routeContext).pop('login');
           },
           onLoginTap: () {
-            Navigator.of(routeContext).pushReplacementNamed('/login');
+            Navigator.of(routeContext).pop('login');
           },
         ),
       ),
     );
+    if (!mounted) return;
+    if (nextAction == 'login') {
+      await _openLogin(switchToProfileOnSuccess: true);
+      return;
+    }
     await _refreshAuthStatus();
     if (!mounted) return;
-    if (loggedIn == true || _isAuthenticated) {
+    if (_isAuthenticated) {
       context.read<ProfileViewModel>().loadProfile();
       setState(() => _currentIndex = 1);
     }
@@ -109,6 +115,27 @@ class _MainShellViewState extends State<MainShellView> {
   Widget build(BuildContext context) {
     final productVm = context.watch<ProductViewModel>();
     final profileVm = context.read<ProfileViewModel>();
+    final cartVm = context.watch<CartViewModel>();
+
+    void openCart() {
+      Navigator.of(context).pushNamed('/cart');
+    }
+
+    void addToCart(Product product, int quantity) {
+      cartVm.addProduct(product, quantity: quantity);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('$quantity x ${product.name} ditambahkan ke keranjang.'),
+            action: SnackBarAction(
+              label: 'Lihat',
+              textColor: AppPalette.mint,
+              onPressed: openCart,
+            ),
+          ),
+        );
+    }
 
     return Scaffold(
       backgroundColor: AppPalette.canvas,
@@ -119,6 +146,11 @@ class _MainShellViewState extends State<MainShellView> {
             productViewModel: productVm,
             isAuthenticated: _isAuthenticated,
             onLoginTap: () => _openLogin(switchToProfileOnSuccess: true),
+            onCartTap: openCart,
+            onAddToCart: addToCart,
+            cartCount: cartVm.totalQuantity,
+            cartListenable: cartVm,
+            cartCountBuilder: () => cartVm.totalQuantity,
             onProductTap: widget.onProductTap,
           ),
           _isAuthenticated
@@ -143,10 +175,14 @@ class _MainShellViewState extends State<MainShellView> {
           backgroundColor: AppPalette.surface,
           indicatorColor: AppPalette.mint.withValues(alpha: 0.65),
           selectedIndex: _currentIndex,
-          onDestinationSelected: (index) {
+          onDestinationSelected: (index) async {
             setState(() => _currentIndex = index);
-            if (index == 1 && _isAuthenticated) {
-              if (profileVm.profile == null && !profileVm.isLoading) {
+            if (index == 1) {
+              await _refreshAuthStatus();
+              if (!mounted) return;
+              if (_isAuthenticated &&
+                  profileVm.profile == null &&
+                  !profileVm.isLoading) {
                 profileVm.loadProfile();
               }
             }

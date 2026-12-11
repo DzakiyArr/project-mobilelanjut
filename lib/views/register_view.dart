@@ -86,41 +86,31 @@ class _RegisterViewState extends State<RegisterView> {
         Scaffold(
           backgroundColor: Colors.transparent,
           body: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (canPop)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: IconButton(
-                              onPressed: vm.isLoading ? null : _handleLoginTap,
-                              tooltip: 'Kembali',
-                              style: IconButton.styleFrom(
-                                backgroundColor: AppPalette.surface,
-                                foregroundColor: AppPalette.ink,
-                                side: const BorderSide(
-                                  color: AppPalette.border,
-                                ),
+            child: Stack(
+              children: [
+                Center(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      24,
+                      canPop ? 64 : 24,
+                      24,
+                      24,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Buat Akun',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppPalette.ink,
                               ),
-                              icon: const Icon(Icons.arrow_back_rounded),
                             ),
-                          ),
-                        SizedBox(height: canPop ? 12 : 0),
-                        Text(
-                          'Buat Akun',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppPalette.ink,
-                          ),
-                        ),
                         const SizedBox(height: 8),
                         Text(
                           'Lengkapi data diri untuk mulai berbelanja',
@@ -323,6 +313,23 @@ class _RegisterViewState extends State<RegisterView> {
                   ),
                 ),
               ),
+            ),
+                if (canPop)
+                  Positioned(
+                    top: 12,
+                    left: 16,
+                    child: IconButton(
+                      onPressed: vm.isLoading ? null : _handleLoginTap,
+                      tooltip: 'Kembali',
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppPalette.surface,
+                        foregroundColor: AppPalette.ink,
+                        side: const BorderSide(color: AppPalette.border),
+                      ),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
