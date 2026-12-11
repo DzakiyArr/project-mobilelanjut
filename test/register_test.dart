@@ -10,6 +10,7 @@ import 'package:project_mola/main.dart';
 import 'package:project_mola/repositories/profile_repository.dart';
 import 'package:project_mola/services/auth_service.dart';
 import 'package:project_mola/views/login_view.dart';
+import 'package:project_mola/views/profile_view.dart';
 import 'package:project_mola/views/register_view.dart';
 import 'package:project_mola/views/widgets/login_background.dart';
 
@@ -229,5 +230,105 @@ void main() {
     expect(find.text('Data registrasi tidak valid.'), findsOneWidget);
     expect(find.text('Email sudah digunakan.'), findsOneWidget);
     expect(find.text('Nomor telepon sudah terdaftar.'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Guest Profile -> Daftar Sekarang -> Back/Masuk -> Login unlocks ProfileView',
+      (WidgetTester tester) async {
+    final storage = _MemoryTokenStorage();
+    final mockClient = MockClient((req) async {
+      if (req.method == 'GET' && req.url.path.endsWith('/products')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'message': 'OK',
+            'data': <dynamic>[],
+            'pagination': <String, dynamic>{
+              'current_page': 1,
+              'per_page': 10,
+              'total': 0,
+              'last_page': 1,
+            },
+          }),
+          200,
+        );
+      }
+      if (req.method == 'POST' && req.url.path.endsWith('/login')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'message': 'Login berhasil.',
+            'data': <String, dynamic>{
+              'user': <String, dynamic>{
+                'id': 14,
+                'name': 'Budi Santoso',
+                'email': 'budi@example.com',
+              },
+              'token': '14|tokendemo',
+            },
+          }),
+          200,
+        );
+      }
+      if (req.method == 'GET' && req.url.path.endsWith('/profile')) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'message': 'OK',
+            'data': <String, dynamic>{
+              'user': <String, dynamic>{
+                'id': 14,
+                'name': 'Budi Santoso',
+                'email': 'budi@example.com',
+                'phone': '081234567890',
+                'role': 'customer',
+              },
+              'profile': <String, dynamic>{
+                'full_name': 'Budi Santoso',
+              },
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+
+    await tester.pumpWidget(
+      MolaStoreApp(
+        apiClient: ApiClient(httpClient: mockClient),
+        tokenStorage: storage,
+        initialRoute: '/home',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk ke Akun Mola'), findsOneWidget);
+
+    await tester.tap(find.text('Daftar Sekarang'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RegisterView), findsOneWidget);
+
+    // Tap Back -> returns to LoginView
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginView), findsOneWidget);
+
+    // Login -> must unlock ProfileView directly
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'budi@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'password123',
+    );
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProfileView), findsOneWidget);
+    expect(find.text('Budi Santoso'), findsAtLeastNWidgets(1));
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../main.dart';
 import '../models/product.dart';
+import 'widgets/cart_badge_icon.dart';
 import 'widgets/product_card.dart';
 
 class ProductDetailView extends StatefulWidget {
@@ -12,12 +13,16 @@ class ProductDetailView extends StatefulWidget {
     this.onFetchDetail,
     this.onAddToCart,
     this.onCartTap,
+    this.cartListenable,
+    this.cartCountBuilder,
   });
 
   final Product product;
   final Future<Product> Function(int id)? onFetchDetail;
   final void Function(Product product, int quantity)? onAddToCart;
   final VoidCallback? onCartTap;
+  final Listenable? cartListenable;
+  final int Function()? cartCountBuilder;
 
   @override
   State<ProductDetailView> createState() => _ProductDetailViewState();
@@ -234,14 +239,18 @@ class _ProductDetailViewState extends State<ProductDetailView> {
           ),
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: IconButton(
-              onPressed: _handleCartTap,
-              tooltip: 'Keranjang',
-              icon: const Icon(
-                Icons.shopping_cart_outlined,
-                color: AppPalette.ink,
-              ),
-            ),
+            child: widget.cartListenable != null
+                ? ListenableBuilder(
+                    listenable: widget.cartListenable!,
+                    builder: (context, _) => CartBadgeIcon(
+                      onPressed: _handleCartTap,
+                      count: widget.cartCountBuilder?.call() ?? 0,
+                    ),
+                  )
+                : CartBadgeIcon(
+                    onPressed: _handleCartTap,
+                    count: widget.cartCountBuilder?.call() ?? 0,
+                  ),
           ),
         ],
       ),

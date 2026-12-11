@@ -11,8 +11,10 @@ import 'services/auth_service.dart';
 import 'services/product_service.dart';
 import 'services/profile_service.dart';
 import 'view_models/auth_view_model.dart';
+import 'view_models/cart_view_model.dart';
 import 'view_models/product_view_model.dart';
 import 'view_models/profile_view_model.dart';
+import 'views/cart_view.dart';
 import 'views/login_view.dart';
 import 'views/main_shell_view.dart';
 import 'views/profile_view.dart';
@@ -139,6 +141,9 @@ class MolaStoreApp extends StatelessWidget {
                   .pushNamedAndRemoveUntil('/login', (_) => false);
             },
           ),
+      '/cart': (context) => CartView(
+            cartViewModel: context.read<CartViewModel>(),
+          ),
     };
 
     return MultiProvider(
@@ -151,6 +156,9 @@ class MolaStoreApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<ProductViewModel>(
           create: (_) => ProductViewModel(repository: productRepository),
+        ),
+        ChangeNotifierProvider<CartViewModel>(
+          create: (_) => CartViewModel(),
         ),
       ],
       child: MaterialApp(
