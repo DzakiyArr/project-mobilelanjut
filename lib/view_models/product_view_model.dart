@@ -12,6 +12,13 @@ class ProductViewModel extends ChangeNotifier {
   final List<Product> _products = <Product>[];
   List<Product> get products => List<Product>.unmodifiable(_products);
 
+  final List<ProductCategory> _categories = <ProductCategory>[];
+  List<ProductCategory> get categories =>
+      List<ProductCategory>.unmodifiable(_categories);
+
+  bool _isLoadingCategories = false;
+  bool get isLoadingCategories => _isLoadingCategories;
+
   PaginationMeta? _pagination;
   PaginationMeta? get pagination => _pagination;
 
@@ -152,6 +159,27 @@ class ProductViewModel extends ChangeNotifier {
       notifyListeners();
     }
     return detail;
+  }
+
+  Future<void> loadCategories({bool forceRefresh = false}) async {
+    if (_isLoadingCategories) return;
+    if (!forceRefresh && _categories.isNotEmpty) return;
+
+    _isLoadingCategories = true;
+    notifyListeners();
+    try {
+      final fetched = await _repository.getCategories();
+      if (fetched.isNotEmpty) {
+        _categories
+          ..clear()
+          ..addAll(fetched);
+      }
+    } catch (_) {
+      // Keep fallback/cached categories if fetching fails.
+    } finally {
+      _isLoadingCategories = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadProducts({bool showLoading = true}) async {

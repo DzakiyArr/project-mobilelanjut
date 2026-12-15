@@ -9,6 +9,7 @@ import '../view_models/cart_view_model.dart';
 import '../view_models/product_view_model.dart';
 import '../view_models/profile_view_model.dart';
 import 'home_dashboard_view.dart';
+import 'manage_categories_view.dart';
 import 'manage_products_view.dart';
 import 'profile_view.dart';
 import 'register_view.dart';
@@ -183,6 +184,8 @@ class _MainShellViewState extends State<MainShellView> {
                   onLoggedOut: _handleLoggedOut,
                   onManageProductsTap:
                       isAdmin ? () => setState(() => _currentIndex = 2) : null,
+                  onManageCategoriesTap:
+                      isAdmin ? () => setState(() => _currentIndex = 3) : null,
                 )
               : _GuestProfileView(
                   onLoginTap: () => _openLogin(switchToProfileOnSuccess: true),
@@ -196,6 +199,7 @@ class _MainShellViewState extends State<MainShellView> {
               isAuthenticated: _isAuthenticated,
               onBackTap: () => setState(() => _currentIndex = 0),
             ),
+          if (isAdmin) ManageCategoriesView(tokenStorage: widget.tokenStorage),
         ],
       ),
       bottomNavigationBar: Container(
@@ -242,6 +246,18 @@ class _MainShellViewState extends State<MainShellView> {
                   color: AppPalette.ink,
                 ),
                 label: 'Kelola',
+              ),
+            if (isAdmin)
+              const NavigationDestination(
+                icon: Icon(
+                  Icons.category_outlined,
+                  color: AppPalette.inkMuted,
+                ),
+                selectedIcon: Icon(
+                  Icons.category_rounded,
+                  color: AppPalette.ink,
+                ),
+                label: 'Kategori',
               ),
           ],
         ),

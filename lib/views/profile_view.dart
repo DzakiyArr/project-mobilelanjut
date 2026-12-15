@@ -21,12 +21,14 @@ class ProfileView extends StatefulWidget {
     this.onPickAvatar,
     this.onLoggedOut,
     this.onManageProductsTap,
+    this.onManageCategoriesTap,
   });
 
   final ProfileViewModel profileViewModel;
   final AvatarFilePicker? onPickAvatar;
   final VoidCallback? onLoggedOut;
   final VoidCallback? onManageProductsTap;
+  final VoidCallback? onManageCategoriesTap;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -732,10 +734,12 @@ class _ProfileViewState extends State<ProfileView> {
                 ),
 
                 if (profile.role.trim().toLowerCase() == 'admin' &&
-                    widget.onManageProductsTap != null) ...[
+                    (widget.onManageProductsTap != null ||
+                        widget.onManageCategoriesTap != null)) ...[
                   const SizedBox(height: 16),
-                  _AdminManageCard(
-                    onTap: widget.onManageProductsTap!,
+                  _AdminManageSection(
+                    onProductsTap: widget.onManageProductsTap,
+                    onCategoriesTap: widget.onManageCategoriesTap,
                   ),
                 ],
 
@@ -768,10 +772,14 @@ class _ProfileViewState extends State<ProfileView> {
   }
 }
 
-class _AdminManageCard extends StatelessWidget {
-  const _AdminManageCard({required this.onTap});
+class _AdminManageSection extends StatelessWidget {
+  const _AdminManageSection({
+    this.onProductsTap,
+    this.onCategoriesTap,
+  });
 
-  final VoidCallback onTap;
+  final VoidCallback? onProductsTap;
+  final VoidCallback? onCategoriesTap;
 
   @override
   Widget build(BuildContext context) {
@@ -791,66 +799,102 @@ class _AdminManageCard extends StatelessWidget {
             ),
           ),
         ),
-        Material(
-          color: AppPalette.surface,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            onTap: onTap,
+        if (onProductsTap != null)
+          _AdminMenuCard(
+            icon: Icons.inventory_2_outlined,
+            title: 'Kelola Produk',
+            subtitle: 'Tambah, ubah, atau hapus katalog produk',
+            onTap: onProductsTap!,
+          ),
+        if (onProductsTap != null && onCategoriesTap != null)
+          const SizedBox(height: 10),
+        if (onCategoriesTap != null)
+          _AdminMenuCard(
+            icon: Icons.category_outlined,
+            title: 'Kelola Kategori',
+            subtitle: 'Tambah, ubah, atau hapus kategori produk',
+            onTap: onCategoriesTap!,
+          ),
+      ],
+    );
+  }
+}
+
+class _AdminMenuCard extends StatelessWidget {
+  const _AdminMenuCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: AppPalette.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppPalette.border),
+            border: Border.all(color: AppPalette.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppPalette.mint.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppPalette.border),
+                ),
+                child: Icon(
+                  icon,
+                  color: AppPalette.ink,
+                  size: 22,
+                ),
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppPalette.mint.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppPalette.border),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppPalette.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.inventory_2_outlined,
-                      color: AppPalette.ink,
-                      size: 22,
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppPalette.inkMuted,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Kelola Produk',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppPalette.ink,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Tambah, ubah, atau hapus katalog produk',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppPalette.inkMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppPalette.inkMuted,
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppPalette.inkMuted,
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

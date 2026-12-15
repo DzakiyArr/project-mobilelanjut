@@ -17,9 +17,11 @@ import 'package:project_mola/repositories/product_repository.dart';
 import 'package:project_mola/services/auth_service.dart';
 import 'package:project_mola/services/product_service.dart';
 import 'package:project_mola/services/profile_service.dart';
+import 'package:project_mola/views/manage_categories_view.dart';
 import 'package:project_mola/views/manage_products_view.dart';
 import 'package:project_mola/views/product_form_view.dart';
 import 'package:project_mola/views/profile_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final Uint8List _samplePngBytes = Uint8List.fromList(<int>[
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
@@ -120,6 +122,26 @@ MockClient _mockServer({required String role}) {
     if (req.method == 'GET' && req.url.path.endsWith('/profile')) {
       return http.Response(jsonEncode(_profileResponse(role: role)), 200);
     }
+    if (req.method == 'GET' && req.url.path.endsWith('/categories')) {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'success': true,
+          'data': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 1,
+              'name': 'Elektronik',
+              'slug': 'elektronik',
+              'is_active': true,
+            },
+          ],
+          'pagination': <String, dynamic>{
+            'current_page': 1,
+            'last_page': 1,
+          },
+        }),
+        200,
+      );
+    }
     return http.Response('{}', 404);
   });
 }
@@ -127,6 +149,7 @@ MockClient _mockServer({required String role}) {
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
   testWidgets('Guest cannot access /admin/products route',
@@ -158,6 +181,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kelola'), findsNothing);
+    expect(find.text('Kategori'), findsNothing);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
@@ -186,19 +210,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Admin tab Kelola terlihat di bottom navigation
+    // Admin tab Kelola & Kategori terlihat terpisah di bottom navigation
     expect(find.text('Kelola'), findsOneWidget);
+    expect(find.text('Kategori'), findsOneWidget);
 
     // Masuk lewat Panel Admin di ProfileView
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Kelola Produk'), findsOneWidget);
+    expect(find.text('Kelola Kategori'), findsAtLeastNWidgets(1));
 
     await tester.ensureVisible(find.text('Kelola Produk'));
     await tester.tap(find.text('Kelola Produk'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ManageProductsView), findsOneWidget);
+    // Tombol Kategori hanya ada di bottom navigation, tidak di dalam header Kelola Produk
+    expect(find.text('Kategori'), findsOneWidget);
     expect(find.text('Headset Wireless'), findsOneWidget);
     expect(find.text('Rp 250.000'), findsOneWidget);
 
@@ -259,6 +287,12 @@ void main() {
 
     expect(find.text('Keyboard Mekanikal Pro'), findsNothing);
     expect(find.text('Headset Wireless'), findsOneWidget);
+
+    // Tab Kategori membuka halaman Kelola Kategori secara terpisah
+    await tester.tap(find.text('Kategori'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ManageCategoriesView), findsOneWidget);
+    expect(find.text('Elektronik'), findsOneWidget);
   });
 
   testWidgets(
@@ -325,5 +359,80 @@ void main() {
 
     expect(find.text('Belum ada foto produk'), findsOneWidget);
     expect(find.text('Pilih Gambar'), findsOneWidget);
+  });
+
+  testWidgets('ProductFormView loads all paginated categories from GET /categories',
+      (WidgetTester tester) async {
+    final mockClient = MockClient((req) async {
+      if (req.method == 'GET' && req.url.path.endsWith('/categories')) {
+        final page = req.url.queryParameters['page'] ?? '1';
+        if (page == '1') {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 10,
+                  'name': 'Diecast',
+                  'slug': 'diecast',
+                  'is_active': true,
+                },
+                <String, dynamic>{
+                  'id': 11,
+                  'name': 'Photocard',
+                  'slug': 'photocard',
+                  'is_active': true,
+                },
+              ],
+              'pagination': <String, dynamic>{
+                'current_page': 1,
+                'last_page': 2,
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 12,
+                'name': 'Cakes',
+                'slug': 'cakes',
+                'is_active': true,
+              },
+            ],
+            'pagination': <String, dynamic>{
+              'current_page': 2,
+              'last_page': 2,
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+
+    final productVm = ProductViewModel(
+      repository: ProductRepository(
+        service: ProductService(apiClient: ApiClient(httpClient: mockClient)),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductFormView(productViewModel: productVm),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Dropdown now shows API categories from page 1 & page 2 instead of static defaults
+    expect(find.text('Diecast'), findsOneWidget);
+    await tester.tap(find.text('Diecast'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Photocard'), findsOneWidget);
+    expect(find.text('Cakes'), findsOneWidget);
   });
 }
