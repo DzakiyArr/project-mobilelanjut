@@ -183,6 +183,18 @@ class ProductThumbnail extends StatelessWidget {
       ),
     );
 
+    final localBytes = product.localImageBytes;
+    if (localBytes != null && localBytes.isNotEmpty) {
+      return Container(
+        color: AppPalette.canvas,
+        child: Image.memory(
+          localBytes,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+      );
+    }
+
     if (url == null || url.isEmpty) {
       return fallback;
     }

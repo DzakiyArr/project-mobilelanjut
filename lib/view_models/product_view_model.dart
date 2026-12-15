@@ -35,6 +35,114 @@ class ProductViewModel extends ChangeNotifier {
   bool get hasMore => _pagination?.hasNextPage ?? false;
 
   int get totalProducts => _pagination?.total ?? _products.length;
+
+  int get activeProductCount => _products.where((p) => p.isActive).length;
+
+  int get outOfStockCount => _products.where((p) => !p.isInStock).length;
+
+  String _slugify(String value) {
+    final cleaned = value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    return cleaned.isEmpty ? 'produk' : cleaned;
+  }
+
+  /// Menambahkan produk baru ke daftar lokal (siap dihubungkan ke endpoint POST).
+  Product addProduct({
+    required String name,
+    required double price,
+    required int stock,
+    ProductCategory? category,
+    String? sku,
+    String? description,
+    double? weight,
+    String? imageUrl,
+    Uint8List? localImageBytes,
+    String? localImageName,
+    bool isActive = true,
+  }) {
+    final nextId = _products.isEmpty
+        ? 1
+        : _products.map((p) => p.id).reduce((a, b) => a > b ? a : b) + 1;
+    final trimmedName = name.trim();
+    final trimmedImage = imageUrl?.trim();
+    final created = Product(
+      id: nextId,
+      name: trimmedName,
+      slug: _slugify(trimmedName),
+      sku: (sku?.trim().isNotEmpty ?? false) ? sku!.trim() : null,
+      description:
+          (description?.trim().isNotEmpty ?? false) ? description!.trim() : null,
+      price: price,
+      stock: stock,
+      weight: weight,
+      imageUrl: (trimmedImage?.isNotEmpty ?? false) ? trimmedImage : null,
+      localImageBytes: localImageBytes,
+      localImageName: localImageName,
+      isActive: isActive,
+      category: category,
+    );
+
+    _products.insert(0, created);
+    _hasLoadedOnce = true;
+    if (_pagination != null) {
+      _pagination = PaginationMeta(
+        currentPage: _pagination!.currentPage,
+        perPage: _pagination!.perPage,
+        total: _pagination!.total + 1,
+        lastPage: _pagination!.lastPage,
+      );
+    }
+    notifyListeners();
+    return created;
+  }
+
+  /// Memperbarui data produk pada daftar lokal (siap dihubungkan ke endpoint PUT).
+  Product? updateProduct(Product updated) {
+    final index = _products.indexWhere((p) => p.id == updated.id);
+    if (index == -1) return null;
+
+    final normalized = updated.copyWith(
+      name: updated.name.trim(),
+      slug: _slugify(updated.name),
+    );
+    _products[index] = normalized;
+    notifyListeners();
+    return normalized;
+  }
+
+  /// Menghapus produk dari daftar lokal (siap dihubungkan ke endpoint DELETE).
+  bool deleteProduct(int id) {
+    final index = _products.indexWhere((p) => p.id == id);
+    if (index == -1) return false;
+
+    _products.removeAt(index);
+    if (_pagination != null && _pagination!.total > 0) {
+      _pagination = PaginationMeta(
+        currentPage: _pagination!.currentPage,
+        perPage: _pagination!.perPage,
+        total: _pagination!.total - 1,
+        lastPage: _pagination!.lastPage,
+      );
+    }
+    notifyListeners();
+    return true;
+  }
+
+  /// Mengubah status aktif/nonaktif produk.
+  Product? toggleProductActive(int id) {
+    final index = _products.indexWhere((p) => p.id == id);
+    if (index == -1) return null;
+
+    final updated = _products[index].copyWith(
+      isActive: !_products[index].isActive,
+    );
+    _products[index] = updated;
+    notifyListeners();
+    return updated;
+  }
    
   Future<Product> getProductDetail(int id) async {
     final detail = await _repository.getProductDetail(id);

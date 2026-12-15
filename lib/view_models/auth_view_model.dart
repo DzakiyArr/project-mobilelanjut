@@ -14,6 +14,13 @@ class AuthViewModel extends ChangeNotifier {
   AuthUser? _user;
   AuthUser? get user => _user;
 
+  bool get isAdmin => (_user?.role ?? '').trim().toLowerCase() == 'admin';
+
+  void clearUser({bool notify = false}) {
+    _user = null;
+    if (notify) notifyListeners();
+  }
+
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 

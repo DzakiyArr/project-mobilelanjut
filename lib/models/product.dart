@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../core/api_client.dart';
 
 /// Category reference embedded on each product in `GET /products`.
@@ -36,6 +38,8 @@ class Product {
     this.weight,
     this.image,
     this.imageUrl,
+    this.localImageBytes,
+    this.localImageName,
     this.category,
   });
 
@@ -49,11 +53,17 @@ class Product {
   final double? weight;
   final String? image;
   final String? imageUrl;
+  final Uint8List? localImageBytes;
+  final String? localImageName;
   final bool isActive;
   final ProductCategory? category;
 
   String? get resolvedImageUrl =>
       ApiClient.resolveAssetUrl(imageUrl ?? image);
+
+  bool get hasImage =>
+      (localImageBytes != null && localImageBytes!.isNotEmpty) ||
+      (resolvedImageUrl != null && resolvedImageUrl!.isNotEmpty);
 
   bool get isSvgImage {
     final url = resolvedImageUrl?.toLowerCase().split('?').first ?? '';
@@ -135,6 +145,47 @@ class Product {
     final nested = rawData['product'];
     final productMap = nested is Map<String, dynamic> ? nested : rawData;
     return Product.fromJson(productMap);
+  }
+
+  Product copyWith({
+    int? id,
+    String? name,
+    String? slug,
+    String? sku,
+    bool clearSku = false,
+    String? description,
+    bool clearDescription = false,
+    double? price,
+    int? stock,
+    double? weight,
+    bool clearWeight = false,
+    String? image,
+    String? imageUrl,
+    Uint8List? localImageBytes,
+    String? localImageName,
+    bool clearImage = false,
+    bool? isActive,
+    ProductCategory? category,
+    bool clearCategory = false,
+  }) {
+    return Product(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      slug: slug ?? this.slug,
+      sku: clearSku ? null : (sku ?? this.sku),
+      description: clearDescription ? null : (description ?? this.description),
+      price: price ?? this.price,
+      stock: stock ?? this.stock,
+      weight: clearWeight ? null : (weight ?? this.weight),
+      image: clearImage ? null : (image ?? this.image),
+      imageUrl: clearImage ? null : (imageUrl ?? this.imageUrl),
+      localImageBytes:
+          clearImage ? null : (localImageBytes ?? this.localImageBytes),
+      localImageName:
+          clearImage ? null : (localImageName ?? this.localImageName),
+      isActive: isActive ?? this.isActive,
+      category: clearCategory ? null : (category ?? this.category),
+    );
   }
 }
 

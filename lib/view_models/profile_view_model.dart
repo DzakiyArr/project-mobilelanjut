@@ -13,6 +13,8 @@ class ProfileViewModel extends ChangeNotifier {
   UserProfile? _profile;
   UserProfile? get profile => _profile;
 
+  bool get isAdmin => (_profile?.role ?? '').trim().toLowerCase() == 'admin';
+
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 

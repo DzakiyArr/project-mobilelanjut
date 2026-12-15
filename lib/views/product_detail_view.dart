@@ -128,8 +128,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   }
 
   void _openImagePreview() {
-    final imageUrl = _product.resolvedImageUrl;
-    if (imageUrl == null || imageUrl.isEmpty) return;
+    if (!_product.hasImage) return;
 
     showDialog<void>(
       context: context,
@@ -205,8 +204,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     final skuText = (_product.sku?.trim().isNotEmpty ?? false)
         ? _product.sku!.trim()
         : '-';
-    final hasImage =
-        _product.resolvedImageUrl != null && _product.resolvedImageUrl!.isNotEmpty;
+    final hasImage = _product.hasImage;
 
     return Scaffold(
       backgroundColor: AppPalette.canvas,
