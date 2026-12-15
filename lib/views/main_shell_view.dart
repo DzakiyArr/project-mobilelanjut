@@ -9,6 +9,7 @@ import '../view_models/cart_view_model.dart';
 import '../view_models/product_view_model.dart';
 import '../view_models/profile_view_model.dart';
 import 'home_dashboard_view.dart';
+import 'manage_products_view.dart';
 import 'profile_view.dart';
 import 'register_view.dart';
 import 'widgets/login_background.dart';
@@ -51,8 +52,20 @@ class _MainShellViewState extends State<MainShellView> {
   Future<void> _refreshAuthStatus() async {
     final token = await widget.tokenStorage.readToken();
     final authed = token != null && token.trim().isNotEmpty;
-    if (mounted && authed != _isAuthenticated) {
-      setState(() => _isAuthenticated = authed);
+    if (!mounted) return;
+    if (authed != _isAuthenticated) {
+      setState(() {
+        _isAuthenticated = authed;
+        if (!authed && _currentIndex > 1) {
+          _currentIndex = 1;
+        }
+      });
+    }
+    if (authed) {
+      final profileVm = context.read<ProfileViewModel>();
+      if (profileVm.profile == null && !profileVm.isLoading) {
+        profileVm.loadProfile();
+      }
     }
   }
 
@@ -101,7 +114,13 @@ class _MainShellViewState extends State<MainShellView> {
   }
 
   void _handleLoggedOut() {
-    setState(() => _isAuthenticated = false);
+    context.read<AuthViewModel>().clearUser();
+    setState(() {
+      _isAuthenticated = false;
+      if (_currentIndex > 1) {
+        _currentIndex = 1;
+      }
+    });
     widget.onLoggedOut?.call();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -114,8 +133,12 @@ class _MainShellViewState extends State<MainShellView> {
   @override
   Widget build(BuildContext context) {
     final productVm = context.watch<ProductViewModel>();
-    final profileVm = context.read<ProfileViewModel>();
+    final profileVm = context.watch<ProfileViewModel>();
+    final authVm = context.watch<AuthViewModel>();
     final cartVm = context.watch<CartViewModel>();
+    final isAdmin = _isAuthenticated &&
+        (profileVm.profile != null ? profileVm.isAdmin : authVm.isAdmin);
+    final safeIndex = (!isAdmin && _currentIndex > 1) ? 1 : _currentIndex;
 
     void openCart() {
       Navigator.of(context).pushNamed('/cart');
@@ -140,7 +163,7 @@ class _MainShellViewState extends State<MainShellView> {
     return Scaffold(
       backgroundColor: AppPalette.canvas,
       body: IndexedStack(
-        index: _currentIndex,
+        index: safeIndex,
         children: [
           HomeDashboardView(
             productViewModel: productVm,
@@ -158,11 +181,21 @@ class _MainShellViewState extends State<MainShellView> {
                   profileViewModel: profileVm,
                   onPickAvatar: widget.onPickAvatar,
                   onLoggedOut: _handleLoggedOut,
+                  onManageProductsTap:
+                      isAdmin ? () => setState(() => _currentIndex = 2) : null,
                 )
               : _GuestProfileView(
                   onLoginTap: () => _openLogin(switchToProfileOnSuccess: true),
                   onRegisterTap: _openRegister,
                 ),
+          if (isAdmin)
+            ManageProductsView(
+              productViewModel: productVm,
+              profileViewModel: profileVm,
+              authViewModel: authVm,
+              isAuthenticated: _isAuthenticated,
+              onBackTap: () => setState(() => _currentIndex = 0),
+            ),
         ],
       ),
       bottomNavigationBar: Container(
@@ -174,7 +207,7 @@ class _MainShellViewState extends State<MainShellView> {
           height: 66,
           backgroundColor: AppPalette.surface,
           indicatorColor: AppPalette.mint.withValues(alpha: 0.65),
-          selectedIndex: _currentIndex,
+          selectedIndex: safeIndex,
           onDestinationSelected: (index) async {
             setState(() => _currentIndex = index);
             if (index == 1) {
@@ -187,17 +220,29 @@ class _MainShellViewState extends State<MainShellView> {
               }
             }
           },
-          destinations: const [
-            NavigationDestination(
+          destinations: [
+            const NavigationDestination(
               icon: Icon(Icons.home_outlined, color: AppPalette.inkMuted),
               selectedIcon: Icon(Icons.home_rounded, color: AppPalette.ink),
               label: 'Home',
             ),
-            NavigationDestination(
+            const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded, color: AppPalette.inkMuted),
               selectedIcon: Icon(Icons.person_rounded, color: AppPalette.ink),
               label: 'Profile',
             ),
+            if (isAdmin)
+              const NavigationDestination(
+                icon: Icon(
+                  Icons.inventory_2_outlined,
+                  color: AppPalette.inkMuted,
+                ),
+                selectedIcon: Icon(
+                  Icons.inventory_2_rounded,
+                  color: AppPalette.ink,
+                ),
+                label: 'Kelola',
+              ),
           ],
         ),
       ),

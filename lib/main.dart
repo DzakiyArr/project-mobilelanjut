@@ -17,6 +17,7 @@ import 'view_models/profile_view_model.dart';
 import 'views/cart_view.dart';
 import 'views/login_view.dart';
 import 'views/main_shell_view.dart';
+import 'views/manage_products_view.dart';
 import 'views/profile_view.dart';
 import 'views/register_view.dart';
 import 'views/splash_view.dart';
@@ -144,6 +145,7 @@ class MolaStoreApp extends StatelessWidget {
       '/cart': (context) => CartView(
             cartViewModel: context.read<CartViewModel>(),
           ),
+      '/admin/products': (context) => const ManageProductsView(),
     };
 
     return MultiProvider(

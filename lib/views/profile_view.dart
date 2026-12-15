@@ -20,11 +20,13 @@ class ProfileView extends StatefulWidget {
     required this.profileViewModel,
     this.onPickAvatar,
     this.onLoggedOut,
+    this.onManageProductsTap,
   });
 
   final ProfileViewModel profileViewModel;
   final AvatarFilePicker? onPickAvatar;
   final VoidCallback? onLoggedOut;
+  final VoidCallback? onManageProductsTap;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -729,6 +731,14 @@ class _ProfileViewState extends State<ProfileView> {
                   ],
                 ),
 
+                if (profile.role.trim().toLowerCase() == 'admin' &&
+                    widget.onManageProductsTap != null) ...[
+                  const SizedBox(height: 16),
+                  _AdminManageCard(
+                    onTap: widget.onManageProductsTap!,
+                  ),
+                ],
+
                 const SizedBox(height: 28),
 
                 Center(
@@ -754,6 +764,93 @@ class _ProfileViewState extends State<ProfileView> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AdminManageCard extends StatelessWidget {
+  const _AdminManageCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            'PANEL ADMIN',
+            style: textTheme.labelSmall?.copyWith(
+              color: AppPalette.inkMuted,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.9,
+            ),
+          ),
+        ),
+        Material(
+          color: AppPalette.surface,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppPalette.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppPalette.mint.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppPalette.border),
+                    ),
+                    child: const Icon(
+                      Icons.inventory_2_outlined,
+                      color: AppPalette.ink,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kelola Produk',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppPalette.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Tambah, ubah, atau hapus katalog produk',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppPalette.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppPalette.inkMuted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
