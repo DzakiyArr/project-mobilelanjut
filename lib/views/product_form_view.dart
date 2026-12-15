@@ -45,9 +45,27 @@ class _ProductFormViewState extends State<ProductFormView> {
   String? _pickedImageName;
   bool _removeExistingImage = false;
 
-  List<DashboardCategoryOption> get _categoryOptions => kDashboardCategories
-      .where((option) => option.id != null)
-      .toList(growable: false);
+  List<ProductCategory> get _categoryOptions {
+    final apiCategories = widget.productViewModel.categories;
+    final base = apiCategories.isNotEmpty
+        ? apiCategories
+        : kDashboardCategories
+            .where((option) => option.id != null)
+            .map(
+              (option) => ProductCategory(
+                id: option.id!,
+                name: option.label,
+                slug: option.label.toLowerCase().replaceAll(' ', '-'),
+              ),
+            )
+            .toList(growable: false);
+
+    final initial = widget.initialProduct?.category;
+    if (initial != null && !base.any((c) => c.id == initial.id)) {
+      return <ProductCategory>[initial, ...base];
+    }
+    return base;
+  }
 
   bool get _hasVisibleImage {
     if (_pickedImageBytes != null && _pickedImageBytes!.isNotEmpty) return true;
@@ -80,6 +98,12 @@ class _ProductFormViewState extends State<ProductFormView> {
     _isActive = p?.isActive ?? true;
     _pickedImageBytes = p?.localImageBytes;
     _pickedImageName = p?.localImageName;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.productViewModel.loadCategories(forceRefresh: true);
+      }
+    });
   }
 
   @override
@@ -134,13 +158,9 @@ class _ProductFormViewState extends State<ProductFormView> {
   }
 
   ProductCategory? _resolveCategory() {
-    for (final option in _categoryOptions) {
-      if (option.id == _categoryId) {
-        return ProductCategory(
-          id: option.id!,
-          name: option.label,
-          slug: option.label.toLowerCase().replaceAll(' ', '-'),
-        );
+    for (final category in _categoryOptions) {
+      if (category.id == _categoryId) {
+        return category;
       }
     }
     return widget.initialProduct?.category;
@@ -335,42 +355,73 @@ class _ProductFormViewState extends State<ProductFormView> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        DropdownButtonFormField<int?>(
-                          initialValue: _categoryId,
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: AppPalette.canvas,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                color: AppPalette.ink,
-                                width: 1.3,
-                              ),
-                            ),
-                          ),
-                          dropdownColor: AppPalette.surface,
-                          items: _categoryOptions
-                              .map(
-                                (c) => DropdownMenuItem<int?>(
-                                  value: c.id,
-                                  child: Text(c.label),
+                        ListenableBuilder(
+                          listenable: widget.productViewModel,
+                          builder: (context, _) {
+                            final options = _categoryOptions;
+                            final selectedValue = options.any((c) => c.id == _categoryId)
+                                ? _categoryId
+                                : (options.isNotEmpty ? options.first.id : null);
+                            if (selectedValue != _categoryId) {
+                              _categoryId = selectedValue;
+                            }
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                DropdownButtonFormField<int?>(
+                                  key: ValueKey<String>(
+                                    'cat-${options.length}-$selectedValue',
+                                  ),
+                                  initialValue: selectedValue,
+                                  decoration: InputDecoration(
+                                    filled: true,
+                                    fillColor: AppPalette.canvas,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: AppPalette.ink,
+                                        width: 1.3,
+                                      ),
+                                    ),
+                                  ),
+                                  dropdownColor: AppPalette.surface,
+                                  items: options
+                                      .map(
+                                        (c) => DropdownMenuItem<int?>(
+                                          value: c.id,
+                                          child: Text(c.name),
+                                        ),
+                                      )
+                                      .toList(growable: false),
+                                  onChanged: (value) =>
+                                      setState(() => _categoryId = value),
                                 ),
-                              )
-                              .toList(growable: false),
-                          onChanged: (value) =>
-                              setState(() => _categoryId = value),
+                                if (widget.productViewModel.isLoadingCategories)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Text(
+                                      'Memuat daftar kategori terbaru...',
+                                      style: textTheme.labelSmall?.copyWith(
+                                        color: AppPalette.inkMuted,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 14),
                         _ProductInput(

@@ -21,6 +21,7 @@ import 'views/manage_products_view.dart';
 import 'views/profile_view.dart';
 import 'views/register_view.dart';
 import 'views/splash_view.dart';
+import 'views/manage_categories_view.dart';
 
 class AppPalette {
   const AppPalette._();
@@ -146,10 +147,14 @@ class MolaStoreApp extends StatelessWidget {
             cartViewModel: context.read<CartViewModel>(),
           ),
       '/admin/products': (context) => const ManageProductsView(),
+      '/admin/categories': (context) => ManageCategoriesView(
+            tokenStorage: storage,
+          ),
     };
 
     return MultiProvider(
       providers: [
+        Provider<ApiClient>.value(value: client),
         ChangeNotifierProvider<ProfileViewModel>(
           create: (_) => ProfileViewModel(repository: profileRepository),
         ),

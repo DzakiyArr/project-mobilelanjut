@@ -13,4 +13,8 @@ class ProductRepository {
   Future<Product> getProductDetail(int id) {
     return _service.fetchProductDetail(id);
   }
+
+  Future<List<ProductCategory>> getCategories() {
+    return _service.fetchCategories();
+  }
 }
