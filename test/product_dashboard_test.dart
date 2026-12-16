@@ -218,6 +218,38 @@ void main() {
       );
 
       final mockClient = MockClient((req) async {
+        if (req.method == 'GET' && req.url.path.endsWith('/categories')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 1,
+                  'name': 'Elektronik',
+                  'slug': 'elektronik',
+                  'is_active': true,
+                },
+                <String, dynamic>{
+                  'id': 2,
+                  'name': 'Fashion',
+                  'slug': 'fashion',
+                  'is_active': true,
+                },
+                <String, dynamic>{
+                  'id': 3,
+                  'name': 'Makanan dan Minuman',
+                  'slug': 'makanan-dan-minuman',
+                  'is_active': true,
+                },
+              ],
+              'pagination': <String, dynamic>{
+                'current_page': 1,
+                'last_page': 1,
+              },
+            }),
+            200,
+          );
+        }
         if (req.method == 'GET' && req.url.path.endsWith('/products')) {
           capturedQueries.add(req.url.queryParameters);
           final page =
@@ -265,6 +297,8 @@ void main() {
       expect(find.text('Cari produk...'), findsOneWidget);
       expect(find.text('Categories'), findsOneWidget);
       expect(find.text('Fashion'), findsAtLeastNWidgets(1));
+      final longCategoryLabel = find.text('Makanan dan Minuman');
+      expect(tester.widget<Text>(longCategoryLabel).maxLines, 2);
       expect(find.byIcon(Icons.tune_rounded), findsNothing);
 
       await tester.tap(find.text('Fashion').first);
@@ -311,7 +345,8 @@ void main() {
             widget.decoration?.hintText == 'Cari produk...',
       );
       await tester.enterText(searchField, 'Produk Halaman 2 - 1');
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Cari'));
       await tester.pumpAndSettle();
 
       expect(

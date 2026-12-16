@@ -25,6 +25,8 @@ class _ManageCategoriesViewState extends State<ManageCategoriesView> {
   List<CategoryModel> kategoriList = [];
   List<CategoryModel> _inactiveCache = [];
   bool isLoading = true;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -32,6 +34,23 @@ class _ManageCategoriesViewState extends State<ManageCategoriesView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ambilDataKategori();
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<CategoryModel> get _filteredCategories {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return kategoriList;
+
+    return kategoriList.where((category) {
+      return category.name.toLowerCase().contains(query) ||
+          category.slug.toLowerCase().contains(query) ||
+          (category.description ?? '').toLowerCase().contains(query);
+    }).toList();
   }
 
   CategoryService get _service {
@@ -262,6 +281,7 @@ class _ManageCategoriesViewState extends State<ManageCategoriesView> {
 
   @override
   Widget build(BuildContext context) {
+    final categories = _filteredCategories;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Kelola Kategori'),
@@ -271,60 +291,117 @@ class _ManageCategoriesViewState extends State<ManageCategoriesView> {
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator(color: AppPalette.ink))
-          : RefreshIndicator(
-              onRefresh: ambilDataKategori,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: kategoriList.length,
-                itemBuilder: (context, index) {
-                  final item = kategoriList[index];
-                  final desc =
-                      (item.description ?? '').isEmpty ? '-' : item.description!;
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Card(
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: AppPalette.mint,
-                          backgroundImage: item.imageUrl != null
-                              ? NetworkImage(item.imageUrl!)
-                              : null,
-                          child: item.imageUrl == null
-                              ? const Icon(Icons.category, color: AppPalette.ink)
-                              : null,
-                        ),
-                        title: Text(
-                          item.name,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          '$desc\nStatus: ${item.isActive ? "Aktif" : "Nonaktif"}',
-                          style: TextStyle(
-                            color: item.isActive
-                                ? AppPalette.inkMuted
-                                : AppPalette.errorInk,
-                          ),
-                        ),
-                        isThreeLine: true,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit, color: AppPalette.ink),
-                              onPressed: () => bukaFormKategori(dataLama: item),
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    decoration: InputDecoration(
+                      hintText: 'Cari kategori atau deskripsi ...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _searchQuery.isEmpty
+                          ? null
+                          : IconButton(
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                              tooltip: 'Hapus pencarian',
+                              icon: const Icon(Icons.close_rounded),
                             ),
-                            IconButton(
-                              icon: const Icon(Icons.delete, color: AppPalette.errorInk),
-                              onPressed: () => konfirmasiHapus(item),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: ambilDataKategori,
+                    child: ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      itemCount: categories.isEmpty ? 1 : categories.length,
+                      itemBuilder: (context, index) {
+                        if (categories.isEmpty) {
+                          return SizedBox(
+                            height: 240,
+                            child: Center(
+                              child: Text(
+                                _searchQuery.trim().isEmpty
+                                    ? 'Belum ada kategori.'
+                                    : 'Kategori tidak ditemukan.',
+                                style: const TextStyle(
+                                  color: AppPalette.inkMuted,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        final item = categories[index];
+                        final desc = (item.description ?? '').isEmpty
+                            ? '-'
+                            : item.description!;
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Card(
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: AppPalette.mint,
+                                backgroundImage: item.imageUrl != null
+                                    ? NetworkImage(item.imageUrl!)
+                                    : null,
+                                child: item.imageUrl == null
+                                    ? const Icon(
+                                        Icons.category,
+                                        color: AppPalette.ink,
+                                      )
+                                    : null,
+                              ),
+                              title: Text(
+                                item.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '$desc\nStatus: ${item.isActive ? "Aktif" : "Nonaktif"}',
+                                style: TextStyle(
+                                  color: item.isActive
+                                      ? AppPalette.inkMuted
+                                      : AppPalette.errorInk,
+                                ),
+                              ),
+                              isThreeLine: true,
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.edit,
+                                      color: AppPalette.ink,
+                                    ),
+                                    onPressed: () =>
+                                        bukaFormKategori(dataLama: item),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.delete,
+                                      color: AppPalette.errorInk,
+                                    ),
+                                    onPressed: () => konfirmasiHapus(item),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppPalette.ink,

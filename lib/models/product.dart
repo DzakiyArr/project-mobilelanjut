@@ -276,7 +276,7 @@ class ProductListResponse {
   }
 }
 
-/// Static category item definitions for the dashboard Categories UI strip.
+/// Fallback category choices used when the API category list is unavailable.
 class DashboardCategoryOption {
   const DashboardCategoryOption({
     required this.id,

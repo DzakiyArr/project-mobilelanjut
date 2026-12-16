@@ -46,14 +46,14 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    if (!widget.productViewModel.hasLoadedOnce &&
-        !widget.productViewModel.isLoading) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          widget.productViewModel.loadProducts();
-        }
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.productViewModel.loadCategories();
+      if (!widget.productViewModel.hasLoadedOnce &&
+          !widget.productViewModel.isLoading) {
+        widget.productViewModel.loadProducts();
+      }
+    });
   }
 
   @override
@@ -68,13 +68,24 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      if (!mounted) return;
-      widget.productViewModel.loadProducts(search: value);
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0);
-      }
-    });
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 500),
+      () => _performSearch(value),
+    );
+  }
+
+  void _submitSearch() {
+    _searchDebounce?.cancel();
+    FocusScope.of(context).unfocus();
+    _performSearch(_searchController.text);
+  }
+
+  void _performSearch(String value) {
+    if (!mounted) return;
+    widget.productViewModel.loadProducts(search: value);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
   }
 
   void _onScroll() {
@@ -125,6 +136,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       listenable: widget.productViewModel,
       builder: (context, _) {
         final vm = widget.productViewModel;
+        final categoryOptions = <DashboardCategoryOption>[
+          const DashboardCategoryOption(id: null, label: 'Semua'),
+          ...vm.categories.map(
+            (category) => DashboardCategoryOption(
+              id: category.id,
+              label: category.name,
+            ),
+          ),
+        ];
         final width = MediaQuery.sizeOf(context).width;
         final crossAxisCount = width >= 600 ? 3 : 2;
         final aspectRatio = width >= 600 ? 0.72 : 0.68;
@@ -165,6 +185,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         _SearchBar(
                           controller: _searchController,
                           onChanged: _onSearchChanged,
+                          onSearch: _submitSearch,
                         ),
                         const SizedBox(height: 16),
                         _PromoBanner(onShopNowTap: _scrollToAllProducts),
@@ -178,6 +199,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         ),
                         const SizedBox(height: 12),
                         _CategoriesStrip(
+                          categories: categoryOptions,
                           selectedCategoryId: vm.selectedCategoryId,
                           onSelected: (categoryId) {
                             vm.selectCategory(categoryId);
@@ -352,43 +374,64 @@ class _SearchBar extends StatelessWidget {
   const _SearchBar({
     required this.controller,
     required this.onChanged,
+    required this.onSearch,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+  final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: 'Cari produk...',
-        hintStyle: const TextStyle(color: AppPalette.inkMuted),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          color: AppPalette.inkMuted,
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: controller,
+            onChanged: onChanged,
+            onSubmitted: (_) => onSearch(),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Cari produk...',
+              hintStyle: const TextStyle(color: AppPalette.inkMuted),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppPalette.inkMuted,
+              ),
+              filled: true,
+              fillColor: AppPalette.surface,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: const BorderSide(color: AppPalette.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: const BorderSide(color: AppPalette.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: const BorderSide(color: AppPalette.border),
+              ),
+            ),
+          ),
         ),
-        filled: true,
-        fillColor: AppPalette.surface,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
+        const SizedBox(width: 8),
+        ElevatedButton(
+          onPressed: onSearch,
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(72, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+          ),
+          child: const Text('Cari'),
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: const BorderSide(color: AppPalette.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: const BorderSide(color: AppPalette.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: const BorderSide(color: AppPalette.border),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -486,10 +529,12 @@ class _PromoBanner extends StatelessWidget {
 
 class _CategoriesStrip extends StatelessWidget {
   const _CategoriesStrip({
+    required this.categories,
     required this.selectedCategoryId,
     required this.onSelected,
   });
 
+  final List<DashboardCategoryOption> categories;
   final int? selectedCategoryId;
   final ValueChanged<int?> onSelected;
 
@@ -507,64 +552,68 @@ class _CategoriesStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 86,
+      height: 100,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: kDashboardCategories.length,
+        itemCount: categories.length,
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
-          final item = kDashboardCategories[index];
+          final item = categories[index];
           final selected = item.id == selectedCategoryId;
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => onSelected(item.id),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                width: 78,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: selected ? AppPalette.ink : AppPalette.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: selected ? AppPalette.ink : AppPalette.border,
+          return Tooltip(
+            message: item.label,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => onSelected(item.id),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  width: 78,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
                   ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppPalette.mint.withValues(alpha: 0.2)
-                            : AppPalette.canvas,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        _iconFor(item.id),
-                        size: 20,
-                        color: selected ? AppPalette.mint : AppPalette.ink,
-                      ),
+                  decoration: BoxDecoration(
+                    color: selected ? AppPalette.ink : AppPalette.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: selected ? AppPalette.ink : AppPalette.border,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? AppPalette.mint : AppPalette.ink,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppPalette.mint.withValues(alpha: 0.2)
+                              : AppPalette.canvas,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          _iconFor(item.id),
+                          size: 20,
+                          color: selected ? AppPalette.mint : AppPalette.ink,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        item.label,
+                        maxLines: 2,
+                        softWrap: true,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected ? AppPalette.mint : AppPalette.ink,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
