@@ -297,3 +297,55 @@ const List<DashboardCategoryOption> kDashboardCategories =
   DashboardCategoryOption(id: 5, label: 'Olahraga'),
   DashboardCategoryOption(id: 6, label: 'Dekorasi'),
 ];
+
+/// Payload request `multipart/form-data` untuk `POST /products` dan
+/// `PUT /products/{id}`.
+class ProductRequest {
+  const ProductRequest({
+    this.categoryId,
+    this.name,
+    this.slug,
+    this.sku,
+    this.description,
+    this.price,
+    this.stock,
+    this.weight,
+    this.isActive,
+    this.imageBytes,
+    this.imageFilename,
+  });
+
+  final int? categoryId;
+  final String? name;
+  final String? slug;
+  final String? sku;
+  final String? description;
+  final double? price;
+  final int? stock;
+  final double? weight;
+  final bool? isActive;
+  final Uint8List? imageBytes;
+  final String? imageFilename;
+
+  bool get hasImage =>
+      imageBytes != null &&
+      imageBytes!.isNotEmpty &&
+      imageFilename != null &&
+      imageFilename!.trim().isNotEmpty;
+
+  String _formatNumber(double value) => value == value.roundToDouble()
+      ? value.round().toString()
+      : value.toString();
+
+  Map<String, String> toMultipartFields() => <String, String>{
+        if (categoryId != null) 'category_id': '$categoryId',
+        'name': ?name,
+        if (slug != null && slug!.isNotEmpty) 'slug': slug!,
+        'sku': ?sku,
+        'description': ?description,
+        if (price != null) 'price': _formatNumber(price!),
+        if (stock != null) 'stock': '$stock',
+        if (weight != null) 'weight': _formatNumber(weight!),
+        if (isActive != null) 'is_active': isActive! ? '1' : '0',
+      };
+}

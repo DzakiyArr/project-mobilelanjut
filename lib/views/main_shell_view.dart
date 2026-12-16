@@ -236,7 +236,7 @@ class _MainShellViewState extends State<MainShellView> {
                   Icons.inventory_2_rounded,
                   color: AppPalette.ink,
                 ),
-                label: 'Kelola',
+                label: 'Produk',
               ),
             if (isAdmin)
               const NavigationDestination(

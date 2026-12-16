@@ -76,6 +76,7 @@ class MolaStoreApp extends StatelessWidget {
     );
     final productRepository = ProductRepository(
       service: ProductService(apiClient: client),
+      tokenStorage: storage,
     );
 
     final fontFamily = GoogleFonts.outfit().fontFamily;
