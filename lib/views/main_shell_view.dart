@@ -196,10 +196,6 @@ class _MainShellViewState extends State<MainShellView> {
                   profileViewModel: profileVm,
                   onPickAvatar: widget.onPickAvatar,
                   onLoggedOut: _handleLoggedOut,
-                  onManageProductsTap:
-                      isAdmin ? () => setState(() => _currentIndex = 1) : null,
-                  onManageCategoriesTap:
-                      isAdmin ? () => setState(() => _currentIndex = 2) : null,
                 )
               : _GuestProfileView(
                   onLoginTap: () => _openLogin(),
