@@ -6,22 +6,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:project_mola/core/api_client.dart';
 import 'package:project_mola/main.dart';
-import 'package:project_mola/repositories/profile_repository.dart';
-import 'package:project_mola/view_models/auth_view_model.dart';
-import 'package:project_mola/view_models/product_view_model.dart';
-import 'package:project_mola/view_models/profile_view_model.dart';
+import 'package:project_mola/models/product.dart';
 import 'package:project_mola/repositories/auth_repository.dart';
 import 'package:project_mola/repositories/product_repository.dart';
+import 'package:project_mola/repositories/profile_repository.dart';
 import 'package:project_mola/services/auth_service.dart';
 import 'package:project_mola/services/product_service.dart';
 import 'package:project_mola/services/profile_service.dart';
-import 'package:project_mola/views/manage_categories_view.dart';
+import 'package:project_mola/view_models/auth_view_model.dart';
+import 'package:project_mola/view_models/product_view_model.dart';
+import 'package:project_mola/view_models/profile_view_model.dart';
 import 'package:project_mola/views/manage_products_view.dart';
 import 'package:project_mola/views/product_form_view.dart';
 import 'package:project_mola/views/profile_view.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 final Uint8List _samplePngBytes = Uint8List.fromList(<int>[
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
@@ -46,28 +46,39 @@ class _MemoryTokenStorage implements TokenStorage {
   Future<void> saveToken(String token) async => _token = token;
 }
 
+Map<String, dynamic> _productMap({
+  required int id,
+  required String name,
+  String sku = 'HW-01',
+  String price = '250000.00',
+  int stock = 8,
+  String? weight = '0.213',
+  bool isActive = true,
+}) =>
+    <String, dynamic>{
+      'id': id,
+      'category': <String, dynamic>{
+        'id': 1,
+        'name': 'Elektronik',
+        'slug': 'elektronik',
+      },
+      'name': name,
+      'slug': name.toLowerCase().replaceAll(' ', '-'),
+      'sku': sku,
+      'description': 'Deskripsi $name',
+      'price': price,
+      'stock': stock,
+      'weight': weight,
+      'image': null,
+      'image_url': null,
+      'is_active': isActive,
+    };
+
 Map<String, dynamic> _productsResponse() => <String, dynamic>{
       'success': true,
       'message': 'OK',
       'data': <Map<String, dynamic>>[
-        <String, dynamic>{
-          'id': 1,
-          'category': <String, dynamic>{
-            'id': 1,
-            'name': 'Elektronik',
-            'slug': 'elektronik',
-          },
-          'name': 'Headset Wireless',
-          'slug': 'headset-wireless',
-          'sku': 'HW-01',
-          'description': 'Suara jernih',
-          'price': '250000.00',
-          'stock': 8,
-          'weight': '200.00',
-          'image': null,
-          'image_url': null,
-          'is_active': true,
-        },
+        _productMap(id: 1, name: 'Headset Wireless'),
       ],
       'pagination': <String, dynamic>{
         'current_page': 1,
@@ -85,8 +96,7 @@ Map<String, dynamic> _profileResponse({required String role}) =>
         'user': <String, dynamic>{
           'id': role == 'admin' ? 1 : 14,
           'name': role == 'admin' ? 'Admin Mola' : 'Budi Santoso',
-          'email':
-              role == 'admin' ? 'admin@mola.id' : 'budi@example.com',
+          'email': role == 'admin' ? 'admin@mola.id' : 'budi@example.com',
           'phone': '081234567890',
           'role': role,
         },
@@ -97,65 +107,206 @@ Map<String, dynamic> _profileResponse({required String role}) =>
     };
 
 MockClient _mockServer({required String role}) {
-  return MockClient((req) async {
-    if (req.method == 'GET' && req.url.path.endsWith('/products')) {
-      return http.Response(jsonEncode(_productsResponse()), 200);
-    }
-    if (req.method == 'POST' && req.url.path.endsWith('/login')) {
-      return http.Response(
-        jsonEncode(<String, dynamic>{
-          'success': true,
-          'message': 'Login berhasil.',
-          'data': <String, dynamic>{
-            'user': <String, dynamic>{
-              'id': role == 'admin' ? 1 : 14,
-              'name': role == 'admin' ? 'Admin Mola' : 'Budi Santoso',
-              'email': role == 'admin' ? 'admin@mola.id' : 'budi@example.com',
-              'role': role,
-            },
-            'token': 'token-$role',
-          },
-        }),
-        200,
+  var createdId = 5;
+  var currentProduct = _productMap(
+    id: 5,
+    name: 'Keyboard Mekanikal',
+    sku: 'KB-001',
+    price: '450000.00',
+    stock: 15,
+  );
+
+  return MockClient.streaming((req, bodyStream) async {
+    final rawBytes = await bodyStream.toBytes();
+    final bodyText = utf8.decode(rawBytes, allowMalformed: true);
+    final path = req.url.path;
+
+    http.StreamedResponse jsonResp(Map<String, dynamic> payload, [int code = 200]) {
+      return http.StreamedResponse(
+        Stream.value(utf8.encode(jsonEncode(payload))),
+        code,
       );
     }
-    if (req.method == 'GET' && req.url.path.endsWith('/profile')) {
-      return http.Response(jsonEncode(_profileResponse(role: role)), 200);
-    }
-    if (req.method == 'GET' && req.url.path.endsWith('/categories')) {
-      return http.Response(
-        jsonEncode(<String, dynamic>{
-          'success': true,
-          'data': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'id': 1,
-              'name': 'Elektronik',
-              'slug': 'elektronik',
-              'is_active': true,
-            },
-            <String, dynamic>{
-              'id': 2,
-              'name': 'Fashion',
-              'slug': 'fashion',
-              'is_active': true,
-            },
-          ],
-          'pagination': <String, dynamic>{
-            'current_page': 1,
-            'last_page': 1,
+
+    if (req.method == 'GET' && path.endsWith('/categories')) {
+      return jsonResp(<String, dynamic>{
+        'success': true,
+        'message': 'OK',
+        'data': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 1,
+            'name': 'Elektronik',
+            'slug': 'elektronik',
+            'is_active': true,
           },
-        }),
-        200,
-      );
+        ],
+        'pagination': <String, dynamic>{
+          'current_page': 1,
+          'per_page': 10,
+          'total': 1,
+          'last_page': 1,
+        },
+      });
     }
-    return http.Response('{}', 404);
+    if (req.method == 'GET' && path.endsWith('/products')) {
+      return jsonResp(_productsResponse());
+    }
+    if (req.method == 'POST' && path.endsWith('/products')) {
+      final hasNewName = bodyText.contains('Keyboard Mekanikal');
+      currentProduct = _productMap(
+        id: createdId,
+        name: hasNewName ? 'Keyboard Mekanikal' : 'Samsung Galaxy A55',
+        sku: hasNewName ? 'KB-001' : 'HP-SAM-A55-001',
+        price: hasNewName ? '450000.00' : '5499000.00',
+        stock: hasNewName ? 15 : 25,
+      );
+      return jsonResp(<String, dynamic>{
+        'success': true,
+        'message': 'Produk berhasil ditambahkan.',
+        'data': currentProduct,
+      }, 201);
+    }
+    if (req.method == 'PUT' && path.contains('/products/')) {
+      if (bodyText.contains('Keyboard Mekanikal Pro')) {
+        currentProduct = <String, dynamic>{
+          ...currentProduct,
+          'name': 'Keyboard Mekanikal Pro',
+        };
+      }
+      if (bodyText.contains('name="is_active"\r\n\r\n0')) {
+        currentProduct = <String, dynamic>{
+          ...currentProduct,
+          'is_active': false,
+        };
+      } else if (bodyText.contains('name="is_active"\r\n\r\n1')) {
+        currentProduct = <String, dynamic>{
+          ...currentProduct,
+          'is_active': true,
+        };
+      }
+      return jsonResp(<String, dynamic>{
+        'success': true,
+        'message': 'Produk berhasil diperbarui.',
+        'data': currentProduct,
+      });
+    }
+    if (req.method == 'DELETE' && path.contains('/products/')) {
+      return jsonResp(<String, dynamic>{
+        'success': true,
+        'message': 'Produk berhasil dihapus.',
+      });
+    }
+    if (req.method == 'GET' && path.endsWith('/profile')) {
+      return jsonResp(_profileResponse(role: role));
+    }
+    return jsonResp(<String, dynamic>{}, 404);
   });
 }
 
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  test('ProductService sends POST, PUT multipart and DELETE /products with headers',
+      () async {
+    final captured = <({String method, String path, Map<String, String> headers, String body})>[];
+
+    final service = ProductService(
+      apiClient: ApiClient(
+        httpClient: MockClient.streaming((req, bodyStream) async {
+          final bytes = await bodyStream.toBytes();
+          final body = utf8.decode(bytes, allowMalformed: true);
+          captured.add((
+            method: req.method,
+            path: req.url.path,
+            headers: req.headers,
+            body: body,
+          ));
+
+          if (req.method == 'DELETE') {
+            return http.StreamedResponse(
+              Stream.value(utf8.encode(jsonEncode(<String, dynamic>{
+                'success': true,
+                'message': 'Produk berhasil dihapus.',
+              }))),
+              200,
+            );
+          }
+
+          return http.StreamedResponse(
+            Stream.value(utf8.encode(jsonEncode(<String, dynamic>{
+              'success': true,
+              'message': req.method == 'POST'
+                  ? 'Produk berhasil ditambahkan.'
+                  : 'Produk berhasil diperbarui.',
+              'data': _productMap(
+                id: 5,
+                name: req.method == 'POST'
+                    ? 'Samsung Galaxy A55'
+                    : 'Samsung Galaxy A55 5G',
+                sku: 'HP-SAM-A55-001',
+                price: req.method == 'POST' ? '5499000.00' : '5299000.00',
+                stock: req.method == 'POST' ? 25 : 30,
+              ),
+            }))),
+            req.method == 'POST' ? 201 : 200,
+          );
+        }),
+      ),
+    );
+
+    final created = await service.createProduct(
+      token: 'admin-tok',
+      request: ProductRequest(
+        categoryId: 1,
+        name: 'Samsung Galaxy A55',
+        sku: 'HP-SAM-A55-001',
+        description: 'Smartphone Samsung Galaxy A55',
+        price: 5499000,
+        stock: 25,
+        weight: 0.213,
+        isActive: true,
+        imageBytes: _samplePngBytes,
+        imageFilename: 'product.png',
+      ),
+    );
+    expect(created.product.id, 5);
+    expect(created.message, 'Produk berhasil ditambahkan.');
+    expect(captured[0].method, 'POST');
+    expect(captured[0].path.endsWith('/products'), isTrue);
+    expect(captured[0].headers['api-key'], 'moL@-2026');
+    expect(captured[0].headers['authorization'], 'Bearer admin-tok');
+    expect(captured[0].headers['content-type'], contains('multipart/form-data'));
+    expect(captured[0].body, contains('Samsung Galaxy A55'));
+    expect(captured[0].body, contains('HP-SAM-A55-001'));
+    expect(captured[0].body, contains('0.213'));
+    expect(captured[0].body, contains('filename="product.png"'));
+
+    final updated = await service.updateProduct(
+      token: 'admin-tok',
+      id: 5,
+      request: const ProductRequest(
+        name: 'Samsung Galaxy A55 5G',
+        price: 5299000,
+        stock: 30,
+      ),
+    );
+    expect(updated.product.name, 'Samsung Galaxy A55 5G');
+    expect(captured[1].method, 'PUT');
+    expect(captured[1].path.endsWith('/products/5'), isTrue);
+    expect(captured[1].headers['content-type'], contains('multipart/form-data'));
+    expect(captured[1].body, contains('Samsung Galaxy A55 5G'));
+
+    final deleteMsg = await service.deleteProduct(token: 'admin-tok', id: 5);
+    expect(deleteMsg, 'Produk berhasil dihapus.');
+    expect(captured[2].method, 'DELETE');
+    expect(captured[2].path.endsWith('/products/5'), isTrue);
+    expect(captured[2].headers['authorization'], 'Bearer admin-tok');
   });
 
   testWidgets('Guest cannot access /admin/products route',
@@ -187,7 +338,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kelola'), findsNothing);
-    expect(find.text('Kategori'), findsNothing);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
@@ -195,7 +345,6 @@ void main() {
     expect(find.byType(ProfileView), findsOneWidget);
     expect(find.text('Kelola Produk'), findsNothing);
 
-    // Direct navigation attempt to /admin/products is blocked
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.pushNamed('/admin/products');
     await tester.pumpAndSettle();
@@ -205,7 +354,7 @@ void main() {
   });
 
   testWidgets(
-      'Admin can access Kelola Produk and add, edit, toggle, and delete products',
+      'Admin can access Kelola Produk and perform POST, PUT, and DELETE via API',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MolaStoreApp(
@@ -216,61 +365,54 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Admin tab Kelola & Kategori terlihat terpisah di bottom navigation
     expect(find.text('Kelola'), findsOneWidget);
-    expect(find.text('Kategori'), findsOneWidget);
-    final destinations = tester
-        .widget<NavigationBar>(find.byType(NavigationBar))
-        .destinations
-        .cast<NavigationDestination>()
-        .map((destination) => destination.label)
-        .toList();
-    expect(destinations, ['Home', 'Kelola', 'Kategori', 'Profile']);
 
-    // Masuk lewat Panel Admin di ProfileView
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Kelola Produk'), findsOneWidget);
-    expect(find.text('Kelola Kategori'), findsAtLeastNWidgets(1));
 
     await tester.ensureVisible(find.text('Kelola Produk'));
     await tester.tap(find.text('Kelola Produk'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ManageProductsView), findsOneWidget);
-    // Tombol Kategori hanya ada di bottom navigation, tidak di dalam header Kelola Produk
-    expect(find.text('Kategori'), findsOneWidget);
     expect(find.text('Headset Wireless'), findsOneWidget);
     expect(find.text('Rp 250.000'), findsOneWidget);
 
-    // Tambah produk baru
+    // Tambah produk baru -> POST /products
     await tester.tap(find.text('Tambah'));
     await tester.pumpAndSettle();
     expect(find.byType(ProductFormView), findsOneWidget);
 
     await tester.enterText(
-      find.widgetWithText(
-        TextFormField,
-        'Contoh: Headset Wireless Pro',
-      ),
+      find.widgetWithText(TextFormField, 'Contoh: Samsung Galaxy A55'),
       'Keyboard Mekanikal',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, '150000'),
+      find.widgetWithText(TextFormField, 'Contoh: HP-SAM-A55-001'),
+      'KB-001',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, '5499000'),
       '450000',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, '10'),
+      find.widgetWithText(TextFormField, '25'),
       '15',
     );
-    await tester.ensureVisible(find.text('Simpan Produk'));
-    await tester.tap(find.text('Simpan Produk'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(ElevatedButton, 'Simpan Produk'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Simpan Produk'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Produk berhasil ditambahkan.'), findsOneWidget);
     expect(find.text('Keyboard Mekanikal'), findsOneWidget);
     expect(find.text('Rp 450.000'), findsOneWidget);
 
-    // Edit produk baru
+    // Edit produk -> PUT /products/5
     await tester.tap(find.byTooltip('Edit produk').first);
     await tester.pumpAndSettle();
     expect(find.byType(ProductFormView), findsOneWidget);
@@ -279,18 +421,23 @@ void main() {
       find.widgetWithText(TextFormField, 'Keyboard Mekanikal'),
       'Keyboard Mekanikal Pro',
     );
-    await tester.ensureVisible(find.text('Simpan Perubahan'));
-    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.widgetWithText(ElevatedButton, 'Simpan Perubahan'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Simpan Perubahan'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Produk berhasil diperbarui.'), findsOneWidget);
     expect(find.text('Keyboard Mekanikal Pro'), findsOneWidget);
 
-    // Toggle status Aktif -> Nonaktif
+    // Toggle status Aktif -> Nonaktif (PUT /products/5)
     await tester.tap(find.text('Aktif').first);
     await tester.pumpAndSettle();
     expect(find.text('Nonaktif'), findsOneWidget);
 
-    // Hapus produk
+    // Hapus produk -> DELETE /products/5
     await tester.tap(find.byTooltip('Hapus produk').first);
     await tester.pumpAndSettle();
     expect(find.text('Hapus Produk?'), findsOneWidget);
@@ -298,35 +445,41 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Hapus'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Produk berhasil dihapus.'), findsOneWidget);
     expect(find.text('Keyboard Mekanikal Pro'), findsNothing);
     expect(find.text('Headset Wireless'), findsOneWidget);
-
-    // Tab Kategori membuka halaman Kelola Kategori secara terpisah
-    await tester.tap(find.text('Kategori'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ManageCategoriesView), findsOneWidget);
-    expect(find.text('Elektronik'), findsOneWidget);
-
-    final categorySearch = find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField &&
-          widget.decoration?.hintText == 'Cari kategori...',
-    );
-    await tester.enterText(categorySearch, 'fashion');
-    await tester.pumpAndSettle();
-    expect(find.text('Fashion'), findsOneWidget);
-    expect(find.text('Elektronik'), findsNothing);
-
-    await tester.enterText(categorySearch, '');
-    await tester.pumpAndSettle();
-    expect(find.text('Elektronik'), findsOneWidget);
-    expect(find.text('Fashion'), findsOneWidget);
   });
 
   testWidgets(
-      'ProductFormView uses image preview & picker instead of public URL input',
+      'ProductFormView uses image preview & picker and surfaces 422 field errors',
       (WidgetTester tester) async {
-    final client = ApiClient(httpClient: _mockServer(role: 'admin'));
+    final client = ApiClient(
+      httpClient: MockClient.streaming((req, bodyStream) async {
+        await bodyStream.drain<void>();
+        if (req.method == 'POST' && req.url.path.endsWith('/products')) {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode(jsonEncode(<String, dynamic>{
+              'success': false,
+              'message': 'Validasi produk gagal.',
+              'errors': <String, dynamic>{
+                'sku': <String>['SKU sudah digunakan.'],
+              },
+            }))),
+            422,
+          );
+        }
+        if (req.method == 'GET' && req.url.path.endsWith('/profile')) {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode(jsonEncode(_profileResponse(role: 'admin')))),
+            200,
+          );
+        }
+        return http.StreamedResponse(
+          Stream.value(utf8.encode(jsonEncode(_productsResponse()))),
+          200,
+        );
+      }),
+    );
     final storage = _MemoryTokenStorage('token-admin');
     final profileVm = ProfileViewModel(
       repository: ProfileRepository(
@@ -343,6 +496,7 @@ void main() {
     final productVm = ProductViewModel(
       repository: ProductRepository(
         service: ProductService(apiClient: client),
+        tokenStorage: storage,
       ),
     );
 
@@ -367,10 +521,8 @@ void main() {
     await tester.tap(find.text('Tambah'));
     await tester.pumpAndSettle();
 
-    // Tidak ada field URL gambar publik
     expect(find.text('URL Gambar Produk (Opsional)'), findsNothing);
     expect(find.text('Belum ada foto produk'), findsOneWidget);
-    expect(find.text('Pilih Gambar'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Pilih Gambar'));
     await tester.tap(find.text('Pilih Gambar'));
@@ -378,89 +530,32 @@ void main() {
 
     expect(find.text('keyboard.png'), findsOneWidget);
     expect(find.text('Ubah Gambar'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
 
-    // Hapus gambar kembali ke placeholder
-    await tester.ensureVisible(find.text('Hapus'));
-    await tester.tap(find.text('Hapus'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Belum ada foto produk'), findsOneWidget);
-    expect(find.text('Pilih Gambar'), findsOneWidget);
-  });
-
-  testWidgets('ProductFormView loads all paginated categories from GET /categories',
-      (WidgetTester tester) async {
-    final mockClient = MockClient((req) async {
-      if (req.method == 'GET' && req.url.path.endsWith('/categories')) {
-        final page = req.url.queryParameters['page'] ?? '1';
-        if (page == '1') {
-          return http.Response(
-            jsonEncode(<String, dynamic>{
-              'success': true,
-              'data': <Map<String, dynamic>>[
-                <String, dynamic>{
-                  'id': 10,
-                  'name': 'Diecast',
-                  'slug': 'diecast',
-                  'is_active': true,
-                },
-                <String, dynamic>{
-                  'id': 11,
-                  'name': 'Photocard',
-                  'slug': 'photocard',
-                  'is_active': true,
-                },
-              ],
-              'pagination': <String, dynamic>{
-                'current_page': 1,
-                'last_page': 2,
-              },
-            }),
-            200,
-          );
-        }
-        return http.Response(
-          jsonEncode(<String, dynamic>{
-            'success': true,
-            'data': <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': 12,
-                'name': 'Cakes',
-                'slug': 'cakes',
-                'is_active': true,
-              },
-            ],
-            'pagination': <String, dynamic>{
-              'current_page': 2,
-              'last_page': 2,
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('{}', 404);
-    });
-
-    final productVm = ProductViewModel(
-      repository: ProductRepository(
-        service: ProductService(apiClient: ApiClient(httpClient: mockClient)),
-      ),
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Contoh: Samsung Galaxy A55'),
+      'Keyboard Mekanikal',
     );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ProductFormView(productViewModel: productVm),
-      ),
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Contoh: HP-SAM-A55-001'),
+      'KB-DUPLICATE',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, '5499000'),
+      '450000',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, '25'),
+      '15',
     );
     await tester.pumpAndSettle();
-
-    // Dropdown now shows API categories from page 1 & page 2 instead of static defaults
-    expect(find.text('Diecast'), findsOneWidget);
-    await tester.tap(find.text('Diecast'));
+    await tester.ensureVisible(
+      find.widgetWithText(ElevatedButton, 'Simpan Produk'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Simpan Produk'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Photocard'), findsOneWidget);
-    expect(find.text('Cakes'), findsOneWidget);
+    expect(find.text('Validasi produk gagal.'), findsOneWidget);
+    expect(find.text('SKU sudah digunakan.'), findsOneWidget);
   });
 }

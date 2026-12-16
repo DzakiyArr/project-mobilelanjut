@@ -28,6 +28,9 @@ class ProductViewModel extends ChangeNotifier {
   bool _isLoadingMore = false;
   bool get isLoadingMore => _isLoadingMore;
 
+  bool _isSaving = false;
+  bool get isSaving => _isSaving;
+
   bool _hasLoadedOnce = false;
   bool get hasLoadedOnce => _hasLoadedOnce;
 
@@ -36,6 +39,12 @@ class ProductViewModel extends ChangeNotifier {
 
   String? _loadMoreError;
   String? get loadMoreError => _loadMoreError;
+
+  String? _actionErrorMessage;
+  String? get actionErrorMessage => _actionErrorMessage;
+
+  Map<String, String> _fieldErrors = const <String, String>{};
+  String? fieldError(String field) => _fieldErrors[field];
 
   String _searchQuery = '';
   String get searchQuery => _searchQuery;
@@ -53,110 +62,12 @@ class ProductViewModel extends ChangeNotifier {
 
   int get outOfStockCount => _products.where((p) => !p.isInStock).length;
 
-  String _slugify(String value) {
-    final cleaned = value
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    return cleaned.isEmpty ? 'produk' : cleaned;
+  void clearActionFeedback({bool notify = true}) {
+    _actionErrorMessage = null;
+    _fieldErrors = const <String, String>{};
+    if (notify) notifyListeners();
   }
 
-  /// Menambahkan produk baru ke daftar lokal (siap dihubungkan ke endpoint POST).
-  Product addProduct({
-    required String name,
-    required double price,
-    required int stock,
-    ProductCategory? category,
-    String? sku,
-    String? description,
-    double? weight,
-    String? imageUrl,
-    Uint8List? localImageBytes,
-    String? localImageName,
-    bool isActive = true,
-  }) {
-    final nextId = _products.isEmpty
-        ? 1
-        : _products.map((p) => p.id).reduce((a, b) => a > b ? a : b) + 1;
-    final trimmedName = name.trim();
-    final trimmedImage = imageUrl?.trim();
-    final created = Product(
-      id: nextId,
-      name: trimmedName,
-      slug: _slugify(trimmedName),
-      sku: (sku?.trim().isNotEmpty ?? false) ? sku!.trim() : null,
-      description:
-          (description?.trim().isNotEmpty ?? false) ? description!.trim() : null,
-      price: price,
-      stock: stock,
-      weight: weight,
-      imageUrl: (trimmedImage?.isNotEmpty ?? false) ? trimmedImage : null,
-      localImageBytes: localImageBytes,
-      localImageName: localImageName,
-      isActive: isActive,
-      category: category,
-    );
-
-    _products.insert(0, created);
-    _hasLoadedOnce = true;
-    if (_pagination != null) {
-      _pagination = PaginationMeta(
-        currentPage: _pagination!.currentPage,
-        perPage: _pagination!.perPage,
-        total: _pagination!.total + 1,
-        lastPage: _pagination!.lastPage,
-      );
-    }
-    notifyListeners();
-    return created;
-  }
-
-  /// Memperbarui data produk pada daftar lokal (siap dihubungkan ke endpoint PUT).
-  Product? updateProduct(Product updated) {
-    final index = _products.indexWhere((p) => p.id == updated.id);
-    if (index == -1) return null;
-
-    final normalized = updated.copyWith(
-      name: updated.name.trim(),
-      slug: _slugify(updated.name),
-    );
-    _products[index] = normalized;
-    notifyListeners();
-    return normalized;
-  }
-
-  /// Menghapus produk dari daftar lokal (siap dihubungkan ke endpoint DELETE).
-  bool deleteProduct(int id) {
-    final index = _products.indexWhere((p) => p.id == id);
-    if (index == -1) return false;
-
-    _products.removeAt(index);
-    if (_pagination != null && _pagination!.total > 0) {
-      _pagination = PaginationMeta(
-        currentPage: _pagination!.currentPage,
-        perPage: _pagination!.perPage,
-        total: _pagination!.total - 1,
-        lastPage: _pagination!.lastPage,
-      );
-    }
-    notifyListeners();
-    return true;
-  }
-
-  /// Mengubah status aktif/nonaktif produk.
-  Product? toggleProductActive(int id) {
-    final index = _products.indexWhere((p) => p.id == id);
-    if (index == -1) return null;
-
-    final updated = _products[index].copyWith(
-      isActive: !_products[index].isActive,
-    );
-    _products[index] = updated;
-    notifyListeners();
-    return updated;
-  }
-   
   Future<Product> getProductDetail(int id) async {
     final detail = await _repository.getProductDetail(id);
     final index = _products.indexWhere((item) => item.id == detail.id);
@@ -194,6 +105,146 @@ class ProductViewModel extends ChangeNotifier {
     _products.clear();
     _pagination = null;
     await loadProducts();
+  }
+
+  /// Menambahkan produk baru ke server (`POST /products`).
+  Future<({Product? product, String message})> createProduct(
+    ProductRequest request,
+  ) async {
+    _isSaving = true;
+    _actionErrorMessage = null;
+    _fieldErrors = const <String, String>{};
+    notifyListeners();
+
+    try {
+      final res = await _repository.createProduct(request);
+      final saved = (res.product.imageUrl == null && request.hasImage)
+          ? res.product.copyWith(
+              localImageBytes: request.imageBytes,
+              localImageName: request.imageFilename,
+            )
+          : res.product;
+
+      _products.insert(0, saved);
+      _hasLoadedOnce = true;
+      if (_pagination != null) {
+        _pagination = PaginationMeta(
+          currentPage: _pagination!.currentPage,
+          perPage: _pagination!.perPage,
+          total: _pagination!.total + 1,
+          lastPage: _pagination!.lastPage,
+        );
+      }
+      return (product: saved, message: res.message);
+    } on ApiException catch (e) {
+      _actionErrorMessage = e.message;
+      _fieldErrors = e.fieldErrors;
+      return (product: null, message: e.message);
+    } on FormatException catch (e) {
+      _actionErrorMessage = e.message;
+      return (product: null, message: e.message);
+    } catch (_) {
+      const msg = 'Gagal menambahkan produk.';
+      _actionErrorMessage = msg;
+      return (product: null, message: msg);
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  /// Memperbarui produk pada server (`PUT /products/{id}`).
+  Future<({Product? product, String message})> updateProduct({
+    required int id,
+    required ProductRequest request,
+  }) async {
+    _isSaving = true;
+    _actionErrorMessage = null;
+    _fieldErrors = const <String, String>{};
+    notifyListeners();
+
+    try {
+      final res = await _repository.updateProduct(id: id, request: request);
+      final updated = (res.product.imageUrl == null && request.hasImage)
+          ? res.product.copyWith(
+              localImageBytes: request.imageBytes,
+              localImageName: request.imageFilename,
+            )
+          : res.product;
+
+      final index = _products.indexWhere((p) => p.id == id);
+      if (index != -1) {
+        _products[index] = updated;
+      }
+      return (product: updated, message: res.message);
+    } on ApiException catch (e) {
+      _actionErrorMessage = e.message;
+      _fieldErrors = e.fieldErrors;
+      return (product: null, message: e.message);
+    } on FormatException catch (e) {
+      _actionErrorMessage = e.message;
+      return (product: null, message: e.message);
+    } catch (_) {
+      const msg = 'Gagal memperbarui produk.';
+      _actionErrorMessage = msg;
+      return (product: null, message: msg);
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  /// Menghapus produk dari server (`DELETE /products/{id}`).
+  Future<({bool success, String message})> deleteProduct(int id) async {
+    _isSaving = true;
+    _actionErrorMessage = null;
+    _fieldErrors = const <String, String>{};
+    notifyListeners();
+
+    try {
+      final message = await _repository.deleteProduct(id);
+      final removedIndex = _products.indexWhere((p) => p.id == id);
+      if (removedIndex != -1) {
+        _products.removeAt(removedIndex);
+        if (_pagination != null && _pagination!.total > 0) {
+          _pagination = PaginationMeta(
+            currentPage: _pagination!.currentPage,
+            perPage: _pagination!.perPage,
+            total: _pagination!.total - 1,
+            lastPage: _pagination!.lastPage,
+          );
+        }
+      }
+      return (success: true, message: message);
+    } on ApiException catch (e) {
+      _actionErrorMessage = e.message;
+      return (success: false, message: e.message);
+    } on FormatException catch (e) {
+      _actionErrorMessage = e.message;
+      return (success: false, message: e.message);
+    } catch (_) {
+      const msg = 'Gagal menghapus produk.';
+      _actionErrorMessage = msg;
+      return (success: false, message: msg);
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  /// Mengubah status aktif/nonaktif produk melalui `PUT /products/{id}`.
+  Future<({bool success, String message})> toggleProductActive(int id) async {
+    final index = _products.indexWhere((p) => p.id == id);
+    if (index == -1) {
+      return (success: false, message: 'Produk tidak ditemukan.');
+    }
+
+    final current = _products[index];
+    final res = await updateProduct(
+      id: id,
+      request: ProductRequest(isActive: !current.isActive),
+    );
+    return (success: res.product != null, message: res.message);
   }
 
   Future<void> loadProducts({

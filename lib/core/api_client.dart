@@ -119,26 +119,32 @@ class ApiClient {
         () => _httpClient.delete(_uri(path), headers: _headers(token: token)),
       );
 
-  /// Sends `multipart/form-data` without setting JSON `Content-Type` so the
-  /// HTTP client automatically generates the multipart boundary.
-  Future<Map<String, dynamic>> postMultipartFile(
+  /// Sends `multipart/form-data` with optional fields and file without setting
+  /// JSON `Content-Type` so the HTTP client generates the multipart boundary.
+  Future<Map<String, dynamic>> sendMultipart(
+    String method,
     String path, {
     required String token,
-    required String fieldName,
-    required List<int> fileBytes,
-    required String filename,
+    Map<String, String> fields = const <String, String>{},
+    String? fileFieldName,
+    List<int>? fileBytes,
+    String? filename,
     MediaType? contentType,
   }) async {
-    final request = http.MultipartRequest('POST', _uri(path))
+    final request = http.MultipartRequest(method, _uri(path))
       ..headers.addAll(_headers(token: token))
-      ..files.add(
+      ..fields.addAll(fields);
+
+    if (fileFieldName != null && fileBytes != null && filename != null) {
+      request.files.add(
         http.MultipartFile.fromBytes(
-          fieldName,
+          fileFieldName,
           fileBytes,
           filename: filename,
           contentType: contentType,
         ),
       );
+    }
 
     try {
       final streamed = await _httpClient.send(request).timeout(timeout);
@@ -153,6 +159,27 @@ class ApiClient {
     } on http.ClientException catch (e) {
       throw ApiException('Kesalahan jaringan: ${e.message}');
     }
+  }
+
+  /// Sends `multipart/form-data` without setting JSON `Content-Type` so the
+  /// HTTP client automatically generates the multipart boundary.
+  Future<Map<String, dynamic>> postMultipartFile(
+    String path, {
+    required String token,
+    required String fieldName,
+    required List<int> fileBytes,
+    required String filename,
+    MediaType? contentType,
+  }) {
+    return sendMultipart(
+      'POST',
+      path,
+      token: token,
+      fileFieldName: fieldName,
+      fileBytes: fileBytes,
+      filename: filename,
+      contentType: contentType,
+    );
   }
 
   Future<Map<String, dynamic>> _run(

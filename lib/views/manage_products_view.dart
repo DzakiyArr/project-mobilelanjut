@@ -69,10 +69,11 @@ class _ManageProductsViewState extends State<ManageProductsView> {
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_isAdminUser(_profileVm, _authVm) &&
-          !_productVm.hasLoadedOnce &&
-          !_productVm.isLoading) {
-        _productVm.loadProducts();
+      if (_isAdminUser(_profileVm, _authVm)) {
+        _productVm.loadCategories();
+        if (!_productVm.hasLoadedOnce && !_productVm.isLoading) {
+          _productVm.loadProducts();
+        }
       }
     });
   }
@@ -167,29 +168,19 @@ class _ManageProductsViewState extends State<ManageProductsView> {
     );
 
     if (confirmed != true || !mounted) return;
-    final deleted = _productVm.deleteProduct(product.id);
-    if (!deleted) return;
+    final res = await _productVm.deleteProduct(product.id);
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('Produk "${product.name}" dihapus.')),
-      );
+      ..showSnackBar(SnackBar(content: Text(res.message)));
   }
 
-  void _toggleActive(Product product) {
-    final updated = _productVm.toggleProductActive(product.id);
-    if (updated == null || !mounted) return;
+  Future<void> _toggleActive(Product product) async {
+    final res = await _productVm.toggleProductActive(product.id);
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            updated.isActive
-                ? '${updated.name} diaktifkan.'
-                : '${updated.name} dinonaktifkan.',
-          ),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(res.message)));
   }
 
   @override
@@ -247,6 +238,14 @@ class _ManageProductsViewState extends State<ManageProductsView> {
                                 onBack: () => Navigator.of(context).maybePop(),
                                 onAddTap: () => _openForm(),
                               ),
+                              if (productVm.isSaving) ...[
+                                const SizedBox(height: 10),
+                                const LinearProgressIndicator(
+                                  minHeight: 2.5,
+                                  color: AppPalette.ink,
+                                  backgroundColor: AppPalette.mint,
+                                ),
+                              ],
                               const SizedBox(height: 16),
                               _StatsRow(
                                 totalCount: productVm.totalProducts,
