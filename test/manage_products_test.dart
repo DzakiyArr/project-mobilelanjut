@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -213,6 +213,13 @@ void main() {
     // Admin tab Kelola & Kategori terlihat terpisah di bottom navigation
     expect(find.text('Kelola'), findsOneWidget);
     expect(find.text('Kategori'), findsOneWidget);
+    final destinations = tester
+        .widget<NavigationBar>(find.byType(NavigationBar))
+        .destinations
+        .cast<NavigationDestination>()
+        .map((destination) => destination.label)
+        .toList();
+    expect(destinations, ['Home', 'Kelola', 'Kategori', 'Profile']);
 
     // Masuk lewat Panel Admin di ProfileView
     await tester.tap(find.text('Profile'));

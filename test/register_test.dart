@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -10,7 +10,6 @@ import 'package:project_mola/main.dart';
 import 'package:project_mola/repositories/profile_repository.dart';
 import 'package:project_mola/services/auth_service.dart';
 import 'package:project_mola/views/login_view.dart';
-import 'package:project_mola/views/profile_view.dart';
 import 'package:project_mola/views/register_view.dart';
 import 'package:project_mola/views/widgets/login_background.dart';
 
@@ -233,7 +232,7 @@ void main() {
   });
 
   testWidgets(
-      'Guest Profile -> Daftar Sekarang -> Back/Masuk -> Login unlocks ProfileView',
+      'Guest Profile -> Daftar Sekarang -> Back/Masuk -> Login returns to Home',
       (WidgetTester tester) async {
     final storage = _MemoryTokenStorage();
     final mockClient = MockClient((req) async {
@@ -316,7 +315,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LoginView), findsOneWidget);
 
-    // Login -> must unlock ProfileView directly
+    // Login returns to the Home dashboard
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Email'),
       'budi@example.com',
@@ -328,7 +327,6 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(ProfileView), findsOneWidget);
-    expect(find.text('Budi Santoso'), findsAtLeastNWidgets(1));
+    expect(find.text('All Produk'), findsOneWidget);
   });
 }

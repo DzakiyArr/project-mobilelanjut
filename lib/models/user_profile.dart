@@ -1,6 +1,5 @@
 import '../core/api_client.dart';
 
-/// Model representing the user account (`data.user`) and profile (`data.profile`).
 class UserProfile {
   const UserProfile({
     required this.id,
@@ -145,7 +144,6 @@ class UserProfile {
   }
 }
 
-/// Request payload for `PUT /profile` (supports partial field updates).
 class UpdateProfileRequest {
   const UpdateProfileRequest({
     this.name,

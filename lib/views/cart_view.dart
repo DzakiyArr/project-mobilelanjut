@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../main.dart';
 import '../models/cart_item.dart';
 import '../view_models/cart_view_model.dart';
 import 'widgets/product_card.dart';
 
-/// Halaman keranjang pembelian bertema `AppPalette` (`#F3F7F0` & `#A9FFF7`).
 class CartView extends StatelessWidget {
   const CartView({
     super.key,

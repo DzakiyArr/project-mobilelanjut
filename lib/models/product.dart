@@ -24,7 +24,6 @@ class ProductCategory {
   }
 }
 
-/// Product item returned by `GET /products`.
 class Product {
   const Product({
     required this.id,

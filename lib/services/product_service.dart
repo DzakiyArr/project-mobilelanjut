@@ -6,10 +6,21 @@ class ProductService {
 
   final ApiClient _apiClient;
 
-  Future<ProductListResponse> fetchProducts({int page = 1}) async {
+  Future<ProductListResponse> fetchProducts({
+    int page = 1,
+    String? search,
+    int? categoryId,
+  }) async {
+    final queryParameters = <String, String>{'page': '$page'};
+    if (search != null && search.trim().isNotEmpty) {
+      queryParameters['search'] = search.trim();
+    }
+    if (categoryId != null) {
+      queryParameters['category_id'] = '$categoryId';
+    }
     final json = await _apiClient.get(
       '/products',
-      queryParameters: <String, String>{'page': '$page'},
+      queryParameters: queryParameters,
     );
     return ProductListResponse.fromApiJson(json, requestedPage: page);
   }

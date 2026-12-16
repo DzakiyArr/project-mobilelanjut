@@ -9,7 +9,6 @@ class RegisterResponse {
   final AuthUser user;
   final String message;
 
-  /// Mem-parse respons `POST /register`: `data.user` dan `message`.
   factory RegisterResponse.fromApiJson(Map<String, dynamic> json) {
     final data = json['data'];
     if (data is! Map<String, dynamic>) {

@@ -30,7 +30,6 @@ class LoginResponse {
   final String token;
   final String message;
 
-  /// Mem-parse respons `POST /login`: `data.user` dan `data.token`.
   factory LoginResponse.fromApiJson(Map<String, dynamic> json) {
     final data = json['data'];
     if (data is! Map<String, dynamic>) {
