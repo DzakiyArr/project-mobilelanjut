@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../main.dart';
 import '../models/product.dart';
 import '../repositories/profile_repository.dart' show TokenStorage;
@@ -70,16 +69,14 @@ class _MainShellViewState extends State<MainShellView> {
     }
   }
 
-  Future<void> _openLogin({bool switchToProfileOnSuccess = true}) async {
+  Future<void> _openLogin() async {
     context.read<AuthViewModel>().clearFeedback(notify: false);
     final loggedIn = await Navigator.of(context).pushNamed('/login');
     await _refreshAuthStatus();
     if (!mounted) return;
     if (loggedIn == true || _isAuthenticated) {
       context.read<ProfileViewModel>().loadProfile();
-      if (switchToProfileOnSuccess) {
-        setState(() => _currentIndex = 1);
-      }
+      setState(() => _currentIndex = 0);
     }
   }
 
@@ -103,7 +100,7 @@ class _MainShellViewState extends State<MainShellView> {
     );
     if (!mounted) return;
     if (nextAction == 'login') {
-      await _openLogin(switchToProfileOnSuccess: true);
+      await _openLogin();
       return;
     }
     await _refreshAuthStatus();
@@ -139,6 +136,7 @@ class _MainShellViewState extends State<MainShellView> {
     final cartVm = context.watch<CartViewModel>();
     final isAdmin = _isAuthenticated &&
         (profileVm.profile != null ? profileVm.isAdmin : authVm.isAdmin);
+    final profileIndex = isAdmin ? 3 : 1;
     final safeIndex = (!isAdmin && _currentIndex > 1) ? 1 : _currentIndex;
 
     void openCart() {
@@ -151,7 +149,9 @@ class _MainShellViewState extends State<MainShellView> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('$quantity x ${product.name} ditambahkan ke keranjang.'),
+            content: Text(
+              '$quantity x ${product.name} ditambahkan ke keranjang.',
+            ),
             action: SnackBarAction(
               label: 'Lihat',
               textColor: AppPalette.mint,
@@ -169,7 +169,7 @@ class _MainShellViewState extends State<MainShellView> {
           HomeDashboardView(
             productViewModel: productVm,
             isAuthenticated: _isAuthenticated,
-            onLoginTap: () => _openLogin(switchToProfileOnSuccess: true),
+            onLoginTap: () => _openLogin(),
             onCartTap: openCart,
             onAddToCart: addToCart,
             cartCount: cartVm.totalQuantity,
@@ -177,20 +177,6 @@ class _MainShellViewState extends State<MainShellView> {
             cartCountBuilder: () => cartVm.totalQuantity,
             onProductTap: widget.onProductTap,
           ),
-          _isAuthenticated
-              ? ProfileView(
-                  profileViewModel: profileVm,
-                  onPickAvatar: widget.onPickAvatar,
-                  onLoggedOut: _handleLoggedOut,
-                  onManageProductsTap:
-                      isAdmin ? () => setState(() => _currentIndex = 2) : null,
-                  onManageCategoriesTap:
-                      isAdmin ? () => setState(() => _currentIndex = 3) : null,
-                )
-              : _GuestProfileView(
-                  onLoginTap: () => _openLogin(switchToProfileOnSuccess: true),
-                  onRegisterTap: _openRegister,
-                ),
           if (isAdmin)
             ManageProductsView(
               productViewModel: productVm,
@@ -200,6 +186,20 @@ class _MainShellViewState extends State<MainShellView> {
               onBackTap: () => setState(() => _currentIndex = 0),
             ),
           if (isAdmin) ManageCategoriesView(tokenStorage: widget.tokenStorage),
+          _isAuthenticated
+              ? ProfileView(
+                  profileViewModel: profileVm,
+                  onPickAvatar: widget.onPickAvatar,
+                  onLoggedOut: _handleLoggedOut,
+                  onManageProductsTap:
+                      isAdmin ? () => setState(() => _currentIndex = 1) : null,
+                  onManageCategoriesTap:
+                      isAdmin ? () => setState(() => _currentIndex = 2) : null,
+                )
+              : _GuestProfileView(
+                  onLoginTap: () => _openLogin(),
+                  onRegisterTap: _openRegister,
+                ),
         ],
       ),
       bottomNavigationBar: Container(
@@ -214,7 +214,7 @@ class _MainShellViewState extends State<MainShellView> {
           selectedIndex: safeIndex,
           onDestinationSelected: (index) async {
             setState(() => _currentIndex = index);
-            if (index == 1) {
+            if (index == profileIndex) {
               await _refreshAuthStatus();
               if (!mounted) return;
               if (_isAuthenticated &&
@@ -229,11 +229,6 @@ class _MainShellViewState extends State<MainShellView> {
               icon: Icon(Icons.home_outlined, color: AppPalette.inkMuted),
               selectedIcon: Icon(Icons.home_rounded, color: AppPalette.ink),
               label: 'Home',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded, color: AppPalette.inkMuted),
-              selectedIcon: Icon(Icons.person_rounded, color: AppPalette.ink),
-              label: 'Profile',
             ),
             if (isAdmin)
               const NavigationDestination(
@@ -259,6 +254,17 @@ class _MainShellViewState extends State<MainShellView> {
                 ),
                 label: 'Kategori',
               ),
+            NavigationDestination(
+              icon: const Icon(
+                Icons.person_outline_rounded,
+                color: AppPalette.inkMuted,
+              ),
+              selectedIcon: const Icon(
+                Icons.person_rounded,
+                color: AppPalette.ink,
+              ),
+              label: 'Profile',
+            ),
           ],
         ),
       ),

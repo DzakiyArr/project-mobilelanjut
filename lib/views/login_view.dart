@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../view_models/auth_view_model.dart';
 import 'register_view.dart';
 import 'widgets/login_background.dart';

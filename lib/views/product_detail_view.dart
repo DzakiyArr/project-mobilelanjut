@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-
+import 'package:material_ui/material_ui.dart';
 import '../core/api_client.dart';
 import '../main.dart';
 import '../models/product.dart';
@@ -32,14 +31,13 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   late Product _product;
   late int _quantity;
   bool _isRefreshing = false;
-  bool _isFavorite = false;
   bool _isDescriptionExpanded = false;
 
   @override
   void initState() {
     super.initState();
     _product = widget.product;
-    _quantity = _product.isInStock ? 1 : 0;
+    _quantity = _product.isActive && _product.isInStock ? 1 : 0;
 
     if (widget.onFetchDetail != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,7 +58,8 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       if (!mounted) return;
       setState(() {
         _product = updated;
-        if (!updated.isInStock) {
+
+        if (!updated.isActive || !updated.isInStock) {
           _quantity = 0;
         } else if (_quantity < 1) {
           _quantity = 1;
@@ -89,15 +88,6 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _toggleFavorite() {
-    setState(() => _isFavorite = !_isFavorite);
-    _showMessage(
-      _isFavorite
-          ? '${_product.name} disimpan ke favorit.'
-          : '${_product.name} dihapus dari favorit.',
-    );
-  }
-
   void _handleCartTap() {
     if (widget.onCartTap != null) {
       widget.onCartTap!();
@@ -107,23 +97,39 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   }
 
   void _handleAddToCart() {
-    if (!_product.isInStock || _quantity <= 0) return;
+    if (!_product.isActive ||
+        !_product.isInStock ||
+        _quantity <= 0) {
+      return;
+    }
+
     if (widget.onAddToCart != null) {
       widget.onAddToCart!(_product, _quantity);
       return;
     }
+
     _showMessage(
       '$_quantity x ${_product.name} — fitur keranjang segera hadir.',
     );
   }
 
   void _decrementQuantity() {
-    if (!_product.isInStock || _quantity <= 1) return;
+    if (!_product.isActive ||
+        !_product.isInStock ||
+        _quantity <= 1) {
+      return;
+    }
+
     setState(() => _quantity--);
   }
 
   void _incrementQuantity() {
-    if (!_product.isInStock || _quantity >= _product.stock) return;
+    if (!_product.isActive ||
+        !_product.isInStock ||
+        _quantity >= _product.stock) {
+      return;
+    }
+
     setState(() => _quantity++);
   }
 
@@ -209,7 +215,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     return Scaffold(
       backgroundColor: AppPalette.canvas,
       appBar: AppBar(
-        backgroundColor: AppPalette.canvas,
+        backgroundColor: AppPalette.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -225,16 +231,6 @@ class _ProductDetailViewState extends State<ProductDetailView> {
           ),
         ),
         actions: [
-          IconButton(
-            onPressed: _toggleFavorite,
-            tooltip: _isFavorite ? 'Hapus dari favorit' : 'Simpan ke favorit',
-            icon: Icon(
-              _isFavorite
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              color: _isFavorite ? AppPalette.errorInk : AppPalette.ink,
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: widget.cartListenable != null
@@ -300,11 +296,6 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                                 ),
                               ),
                             ),
-                          ),
-                          Positioned(
-                            top: 10,
-                            right: 10,
-                            child: _StockBadge(product: _product),
                           ),
                           if (hasImage)
                             Positioned(
@@ -403,28 +394,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                             letterSpacing: -0.4,
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _MetaChip(
-                              icon: Icons.qr_code_2_rounded,
-                              label: 'SKU: $skuText',
-                            ),
-                            if (_product.weight != null && _product.weight! > 0)
-                              _MetaChip(
-                                icon: Icons.scale_outlined,
-                                label: 'Berat: ${_product.formattedWeight}',
-                              ),
-                            _MetaChip(
-                              icon: Icons.inventory_2_outlined,
-                              label: _product.isInStock
-                                  ? 'Stok: ${_product.stock} unit'
-                                  : 'Stok habis',
-                            ),
-                          ],
-                        ),
+                        const SizedBox(height: 14)
                       ],
                     ),
                   ),
@@ -498,14 +468,13 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                   _SectionLabel(title: 'Spesifikasi Produk'),
                   _SpecificationCard(
                     rows: [
-                      ('Kategori', categoryName.isNotEmpty ? categoryName : '-'),
                       ('SKU', skuText),
                       (
                         'Stok Tersedia',
                         _product.isInStock ? '${_product.stock} unit' : 'Habis',
                       ),
-                      ('Berat', _product.formattedWeight),
-                      ('Status', _product.isActive ? 'Aktif' : 'Tidak Aktif'),
+                      if (_product.weight != null && _product.weight! > 0)
+                        ('Berat', _product.formattedWeight),
                     ],
                   ),
                 ],
@@ -546,34 +515,6 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-class _StockBadge extends StatelessWidget {
-  const _StockBadge({required this.product});
-
-  final Product product;
-
-  @override
-  Widget build(BuildContext context) {
-    final outOfStock = !product.isInStock;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: outOfStock
-            ? AppPalette.errorBg
-            : AppPalette.ink.withValues(alpha: 0.86),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        outOfStock ? 'Habis' : 'Stok ${product.stock}',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: outOfStock ? AppPalette.errorInk : AppPalette.mint,
-            ),
-      ),
-    );
-  }
-}
-
 class _AvailabilityPill extends StatelessWidget {
   const _AvailabilityPill({required this.product});
 
@@ -588,7 +529,11 @@ class _AvailabilityPill extends StatelessWidget {
     final Color fg;
     final String label;
 
-    if (outOfStock) {
+    if (!product.isActive) {
+      bg = AppPalette.errorBg;
+      fg = AppPalette.errorInk;
+      label = 'Tidak Aktif';
+    } else if (outOfStock) {
       bg = AppPalette.errorBg;
       fg = AppPalette.errorInk;
       label = 'Stok Habis';
@@ -614,42 +559,6 @@ class _AvailabilityPill extends StatelessWidget {
               color: fg,
               fontWeight: FontWeight.w700,
             ),
-      ),
-    );
-  }
-}
-
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({
-    required this.icon,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppPalette.canvas,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppPalette.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: AppPalette.inkMuted),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: AppPalette.ink,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ],
       ),
     );
   }
@@ -734,7 +643,7 @@ class _BottomPurchaseBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final inStock = product.isInStock;
+    final inStock = product.isActive && product.isInStock;
     final subtotal = Product.formatRupiah(product.price * quantity);
 
     return Container(
@@ -836,7 +745,13 @@ class _BottomPurchaseBar extends StatelessWidget {
                           : Icons.remove_shopping_cart_outlined,
                       size: 19,
                     ),
-                    label: Text(inStock ? 'Tambah ke Keranjang' : 'Stok Habis'),
+                    label: Text(
+                      !product.isActive
+                          ? 'Produk Tidak Aktif'
+                          : product.isInStock
+                              ? 'Tambah ke Keranjang'
+                              : 'Stok Habis',
+                    ),
                   ),
                 ],
               ),

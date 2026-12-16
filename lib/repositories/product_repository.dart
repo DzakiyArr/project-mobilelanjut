@@ -6,8 +6,8 @@ class ProductRepository {
 
   final ProductService _service;
 
-  Future<ProductListResponse> getProducts({int page = 1}) {
-    return _service.fetchProducts(page: page);
+  Future<ProductListResponse> getProducts({int page = 1, String? search}) {
+    return _service.fetchProducts(page: page, search: search);
   }
 
   Future<Product> getProductDetail(int id) {

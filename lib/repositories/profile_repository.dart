@@ -1,7 +1,5 @@
 import 'dart:typed_data';
-
 import 'package:shared_preferences/shared_preferences.dart';
-
 import '../core/api_client.dart';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';

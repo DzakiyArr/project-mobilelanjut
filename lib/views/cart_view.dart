@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import '../main.dart';
 import '../models/cart_item.dart';
 import '../view_models/cart_view_model.dart';

@@ -1,7 +1,5 @@
 import 'dart:typed_data';
-
 import 'package:http_parser/http_parser.dart';
-
 import '../core/api_client.dart';
 import '../models/user_profile.dart';
 

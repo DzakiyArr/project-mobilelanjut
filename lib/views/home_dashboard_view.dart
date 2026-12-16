@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../models/product.dart';
 import '../view_models/product_view_model.dart';
@@ -39,6 +40,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final GlobalKey _allProductsKey = GlobalKey();
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -59,8 +61,20 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      widget.productViewModel.loadProducts(search: value);
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    });
   }
 
   void _onScroll() {
@@ -148,7 +162,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                               },
                         ),
                         const SizedBox(height: 14),
-                        _SearchBar(controller: _searchController),
+                        _SearchBar(
+                          controller: _searchController,
+                          onChanged: _onSearchChanged,
+                        ),
                         const SizedBox(height: 16),
                         _PromoBanner(onShopNowTap: _scrollToAllProducts),
                         const SizedBox(height: 20),
@@ -218,9 +235,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                     ),
                   )
                 else if (vm.products.isEmpty)
-                  const SliverFillRemaining(
+                  SliverFillRemaining(
                     hasScrollBody: false,
-                    child: _EmptyProductsState(),
+                    child: _EmptyProductsState(query: vm.searchQuery),
                   )
                 else ...[
                   if (vm.isLoading)
@@ -324,15 +341,20 @@ class _TopHeader extends StatelessWidget {
 }
 
 class _SearchBar extends StatelessWidget {
-  const _SearchBar({required this.controller});
+  const _SearchBar({
+    required this.controller,
+    required this.onChanged,
+  });
 
   final TextEditingController controller;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      readOnly: true,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: 'Cari produk...',
         hintStyle: const TextStyle(color: AppPalette.inkMuted),
@@ -699,7 +721,9 @@ class _ErrorState extends StatelessWidget {
 }
 
 class _EmptyProductsState extends StatelessWidget {
-  const _EmptyProductsState();
+  const _EmptyProductsState({required this.query});
+
+  final String query;
 
   @override
   Widget build(BuildContext context) {
@@ -716,7 +740,9 @@ class _EmptyProductsState extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Belum ada produk tersedia.',
+              query.isEmpty
+                  ? 'Belum ada produk tersedia.'
+                  : 'Produk "$query" tidak ditemukan.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppPalette.inkMuted,

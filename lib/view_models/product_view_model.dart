@@ -37,6 +37,9 @@ class ProductViewModel extends ChangeNotifier {
   String? _loadMoreError;
   String? get loadMoreError => _loadMoreError;
 
+  String _searchQuery = '';
+  String get searchQuery => _searchQuery;
+
   int _requestGeneration = 0;
 
   bool get hasMore => _pagination?.hasNextPage ?? false;
@@ -182,7 +185,18 @@ class ProductViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> loadProducts({bool showLoading = true}) async {
+  Future<void> loadProducts({
+    String? search,
+    bool showLoading = true,
+  }) async {
+    if (search != null) {
+      final nextSearchQuery = search.trim();
+      if (nextSearchQuery != _searchQuery) {
+        _searchQuery = nextSearchQuery;
+        _products.clear();
+        _pagination = null;
+      }
+    }
     final generation = ++_requestGeneration;
     if (showLoading) {
       _isLoading = true;
@@ -193,7 +207,10 @@ class ProductViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _repository.getProducts(page: 1);
+      final response = await _repository.getProducts(
+        page: 1,
+        search: _searchQuery,
+      );
       if (generation != _requestGeneration) return;
       _products
         ..clear()
@@ -227,7 +244,10 @@ class ProductViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _repository.getProducts(page: nextPage);
+      final response = await _repository.getProducts(
+        page: nextPage,
+        search: _searchQuery,
+      );
       if (generation != _requestGeneration) return;
 
       final existingIds = _products.map((p) => p.id).toSet();
