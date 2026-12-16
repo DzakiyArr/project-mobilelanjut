@@ -326,7 +326,7 @@ void main() {
   });
 
   testWidgets(
-      'Customer cannot see Kelola tab or Panel Admin and is blocked on /admin/products',
+      'Customer cannot see Produk tab or Panel Admin and is blocked on /admin/products',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MolaStoreApp(
@@ -337,7 +337,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Kelola'), findsNothing);
+    expect(find.text('Produk'), findsNothing);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
@@ -365,7 +365,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Kelola'), findsOneWidget);
+    expect(find.text('Produk'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();

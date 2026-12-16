@@ -62,6 +62,10 @@ class _MainShellViewState extends State<MainShellView> {
       if (profileVm.profile == null && !profileVm.isLoading) {
         profileVm.loadProfile();
       }
+      final cartVm = context.read<CartViewModel>();
+      if (!cartVm.isLoading) {
+        cartVm.loadCart();
+      }
     }
   }
 
@@ -72,6 +76,7 @@ class _MainShellViewState extends State<MainShellView> {
     if (!mounted) return;
     if (loggedIn == true || _isAuthenticated) {
       context.read<ProfileViewModel>().loadProfile();
+      context.read<CartViewModel>().loadCart();
       setState(() => _currentIndex = 0);
     }
   }
@@ -103,12 +108,14 @@ class _MainShellViewState extends State<MainShellView> {
     if (!mounted) return;
     if (_isAuthenticated) {
       context.read<ProfileViewModel>().loadProfile();
+      context.read<CartViewModel>().loadCart();
       setState(() => _currentIndex = 1);
     }
   }
 
   void _handleLoggedOut() {
     context.read<AuthViewModel>().clearUser();
+    context.read<CartViewModel>().clearLocalCart();
     setState(() {
       _isAuthenticated = false;
       if (_currentIndex > 1) {
@@ -145,6 +152,8 @@ class _MainShellViewState extends State<MainShellView> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
+            persist: false,
+            duration: const Duration(seconds: 3),
             content: Text(
               '$quantity x ${product.name} ditambahkan ke keranjang.',
             ),

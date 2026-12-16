@@ -27,6 +27,8 @@ class CartView extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
           content: Text(message),
           action: SnackBarAction(
             label: 'Urungkan',
@@ -132,32 +134,80 @@ class CartView extends StatelessWidget {
                   canPop: canPop,
                   onBack: () => Navigator.of(context).maybePop(),
                 ),
-                Expanded(
-                  child: items.isEmpty
-                      ? _EmptyCartView(
-                          onShopTap: () => _handleShopTap(context),
-                        )
-                      : Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 480),
-                            child: ListView(
-                              padding: const EdgeInsets.fromLTRB(
-                                20,
-                                4,
-                                20,
-                                24,
-                              ),
-                              children: [
-                                _SelectAllBar(
-                                  allSelected: vm.allSelected,
-                                  selectedCount: vm.selectedItems.length,
-                                  totalItems: items.length,
-                                  onToggleAll: (val) =>
-                                      vm.toggleAll(val ?? false),
-                                  onRemoveSelected: () =>
-                                      _handleDeleteSelected(context, vm),
+                if (vm.errorMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                    child: Material(
+                      color: AppPalette.errorBg,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              size: 18,
+                              color: AppPalette.errorInk,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                vm.errorMessage!,
+                                style: const TextStyle(
+                                  color: AppPalette.errorInk,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                                const SizedBox(height: 14),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: vm.clearError,
+                              icon: const Icon(
+                                Icons.close,
+                                size: 16,
+                                color: AppPalette.errorInk,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: vm.isLoading && items.isEmpty
+                      ? const Center(child: CircularProgressIndicator())
+                      : items.isEmpty
+                          ? _EmptyCartView(
+                              onShopTap: () => _handleShopTap(context),
+                            )
+                          : Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 480),
+                                child: RefreshIndicator(
+                                  onRefresh: vm.loadCart,
+                                  child: ListView(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      20,
+                                      4,
+                                      20,
+                                      24,
+                                    ),
+                                    children: [
+                                      _SelectAllBar(
+                                        allSelected: vm.allSelected,
+                                        selectedCount: vm.selectedItems.length,
+                                        totalItems: items.length,
+                                        onToggleAll: (val) =>
+                                            vm.toggleAll(val ?? false),
+                                        onRemoveSelected: () =>
+                                            _handleDeleteSelected(context, vm),
+                                      ),
+                                      const SizedBox(height: 14),
                                 for (var i = 0; i < items.length; i++) ...[
                                   _CartItemCard(
                                     item: items[i],
@@ -179,6 +229,7 @@ class CartView extends StatelessWidget {
                             ),
                           ),
                         ),
+                      ),
                 ),
                 if (items.isNotEmpty)
                   _CheckoutBar(
