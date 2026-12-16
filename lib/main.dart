@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 import 'core/api_client.dart';
 import 'models/product.dart';
 import 'repositories/auth_repository.dart';
+import 'repositories/cart_repository.dart';
 import 'repositories/product_repository.dart';
 import 'repositories/profile_repository.dart';
 import 'services/auth_service.dart';
+import 'services/cart_service.dart';
 import 'services/product_service.dart';
 import 'services/profile_service.dart';
 import 'view_models/auth_view_model.dart';
@@ -78,6 +80,10 @@ class MolaStoreApp extends StatelessWidget {
       service: ProductService(apiClient: client),
       tokenStorage: storage,
     );
+    final cartRepository = CartRepository(
+      service: CartService(apiClient: client),
+      tokenStorage: storage,
+    );
 
     final fontFamily = GoogleFonts.outfit().fontFamily;
     final textTheme = ThemeData.light().textTheme.apply(
@@ -102,6 +108,7 @@ class MolaStoreApp extends StatelessWidget {
       '/login': (context) => LoginView(
         onLoginSuccess: () {
           context.read<ProfileViewModel>().loadProfile();
+          context.read<CartViewModel>().loadCart();
           if (Navigator.of(context).canPop()) {
             Navigator.of(context).pop(true);
           } else {
@@ -139,6 +146,7 @@ class MolaStoreApp extends StatelessWidget {
         profileViewModel: context.read<ProfileViewModel>(),
         onPickAvatar: onPickAvatar,
         onLoggedOut: () {
+          context.read<CartViewModel>().clearLocalCart();
           onLoggedOut?.call();
           Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
         },
@@ -162,7 +170,9 @@ class MolaStoreApp extends StatelessWidget {
         ChangeNotifierProvider<ProductViewModel>(
           create: (_) => ProductViewModel(repository: productRepository),
         ),
-        ChangeNotifierProvider<CartViewModel>(create: (_) => CartViewModel()),
+        ChangeNotifierProvider<CartViewModel>(
+          create: (_) => CartViewModel(repository: cartRepository),
+        ),
       ],
       child: MaterialApp(
         title: 'Mola Mart',
