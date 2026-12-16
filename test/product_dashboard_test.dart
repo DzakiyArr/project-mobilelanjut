@@ -12,7 +12,6 @@ import 'package:project_mola/repositories/profile_repository.dart';
 import 'package:project_mola/services/product_service.dart';
 import 'package:project_mola/views/home_dashboard_view.dart';
 import 'package:project_mola/views/login_view.dart';
-import 'package:project_mola/views/profile_view.dart';
 import 'package:project_mola/views/register_view.dart';
 
 class _MemoryTokenStorage implements TokenStorage {
@@ -100,7 +99,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  test('ProductService.fetchProducts sends search and page query parameters', () async {
+  test('ProductService.fetchProducts sends search and category filters', () async {
     late http.Request captured;
     final service = ProductService(
       apiClient: ApiClient(
@@ -123,7 +122,11 @@ void main() {
       ),
     );
 
-    final result = await service.fetchProducts(page: 1, search: 'Samsung');
+    final result = await service.fetchProducts(
+      page: 1,
+      search: 'Samsung',
+      categoryId: 2,
+    );
 
     expect(captured.method, 'GET');
     expect(captured.url.path.endsWith('/products'), isTrue);
@@ -131,7 +134,11 @@ void main() {
     expect(captured.headers['api-key'], 'moL@-2026');
     expect(
       captured.url.queryParameters,
-      <String, String>{'page': '1', 'search': 'Samsung'},
+      <String, String>{
+        'page': '1',
+        'search': 'Samsung',
+        'category_id': '2',
+      },
     );
     expect(result.products.length, 1);
     expect(result.products.first.name, 'Smartphone Samsung Galaxy A15');
@@ -197,6 +204,8 @@ void main() {
           id: i + 1,
           name: 'Produk Halaman 1 - ${i + 1}',
           price: '${(i + 1) * 100000}.00',
+          categoryId: i == 0 ? 2 : 1,
+          categoryName: i == 0 ? 'Fashion' : 'Elektronik',
         ),
       );
       final page2Items = List<Map<String, dynamic>>.generate(
@@ -214,16 +223,15 @@ void main() {
           final page =
               int.tryParse(req.url.queryParameters['page'] ?? '1') ?? 1;
           final search = req.url.queryParameters['search']?.toLowerCase();
+          final categoryId = req.url.queryParameters['category_id'];
           final allItems = <Map<String, dynamic>>[...page1Items, ...page2Items];
-          final filteredItems = search == null
-              ? allItems
-              : allItems
-                    .where(
-                      (item) => (item['name'] as String).toLowerCase().contains(
-                        search,
-                      ),
-                    )
-                    .toList();
+          final filteredItems = allItems.where((item) {
+            final itemCategoryId =
+                (item['category'] as Map<String, dynamic>)['id'].toString();
+            return (search == null ||
+                    (item['name'] as String).toLowerCase().contains(search)) &&
+                (categoryId == null || itemCategoryId == categoryId);
+          }).toList();
           final resultItems = filteredItems.skip((page - 1) * 10).take(10);
           final lastPage = filteredItems.isEmpty
               ? 1
@@ -254,16 +262,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Search bar and Categories UI are present, without filter button
       expect(find.text('Cari produk...'), findsOneWidget);
       expect(find.text('Categories'), findsOneWidget);
-      expect(find.text('Fashion'), findsOneWidget);
+      expect(find.text('Fashion'), findsAtLeastNWidgets(1));
       expect(find.byIcon(Icons.tune_rounded), findsNothing);
 
-      // Tapping category UI does not fire any filter API call
-      await tester.tap(find.text('Fashion'));
+      await tester.tap(find.text('Fashion').first);
       await tester.pumpAndSettle();
-      expect(capturedQueries.length, 1);
+      expect(capturedQueries.length, 2);
+      expect(capturedQueries.last['category_id'], '2');
+      expect(find.text('1 / 1 produk'), findsOneWidget);
+
+      await tester.tap(find.text('Semua'));
+      await tester.pumpAndSettle();
+      expect(capturedQueries.length, 3);
+      expect(capturedQueries.last['category_id'], isNull);
 
       expect(find.text('10 / 14 produk'), findsOneWidget);
       expect(find.text('Produk Halaman 1 - 1'), findsOneWidget);

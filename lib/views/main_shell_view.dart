@@ -14,10 +14,6 @@ import 'profile_view.dart';
 import 'register_view.dart';
 import 'widgets/login_background.dart';
 
-/// Root marketplace shell with 2 bottom tabs: Home and Profile.
-///
-/// Guests start on Home (All Produk) and can optionally sign in/register from
-/// the header or the Profile tab.
 class MainShellView extends StatefulWidget {
   const MainShellView({
     super.key,

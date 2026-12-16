@@ -40,6 +40,9 @@ class ProductViewModel extends ChangeNotifier {
   String _searchQuery = '';
   String get searchQuery => _searchQuery;
 
+  int? _selectedCategoryId;
+  int? get selectedCategoryId => _selectedCategoryId;
+
   int _requestGeneration = 0;
 
   bool get hasMore => _pagination?.hasNextPage ?? false;
@@ -185,6 +188,14 @@ class ProductViewModel extends ChangeNotifier {
     }
   }
 
+  Future<void> selectCategory(int? categoryId) async {
+    if (_selectedCategoryId == categoryId) return;
+    _selectedCategoryId = categoryId;
+    _products.clear();
+    _pagination = null;
+    await loadProducts();
+  }
+
   Future<void> loadProducts({
     String? search,
     bool showLoading = true,
@@ -210,6 +221,7 @@ class ProductViewModel extends ChangeNotifier {
       final response = await _repository.getProducts(
         page: 1,
         search: _searchQuery,
+        categoryId: _selectedCategoryId,
       );
       if (generation != _requestGeneration) return;
       _products
@@ -247,6 +259,7 @@ class ProductViewModel extends ChangeNotifier {
       final response = await _repository.getProducts(
         page: nextPage,
         search: _searchQuery,
+        categoryId: _selectedCategoryId,
       );
       if (generation != _requestGeneration) return;
 
