@@ -133,6 +133,12 @@ MockClient _mockServer({required String role}) {
               'slug': 'elektronik',
               'is_active': true,
             },
+            <String, dynamic>{
+              'id': 2,
+              'name': 'Fashion',
+              'slug': 'fashion',
+              'is_active': true,
+            },
           ],
           'pagination': <String, dynamic>{
             'current_page': 1,
@@ -300,6 +306,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ManageCategoriesView), findsOneWidget);
     expect(find.text('Elektronik'), findsOneWidget);
+
+    final categorySearch = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.hintText == 'Cari kategori...',
+    );
+    await tester.enterText(categorySearch, 'fashion');
+    await tester.pumpAndSettle();
+    expect(find.text('Fashion'), findsOneWidget);
+    expect(find.text('Elektronik'), findsNothing);
+
+    await tester.enterText(categorySearch, '');
+    await tester.pumpAndSettle();
+    expect(find.text('Elektronik'), findsOneWidget);
+    expect(find.text('Fashion'), findsOneWidget);
   });
 
   testWidgets(
