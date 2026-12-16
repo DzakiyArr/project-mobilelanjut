@@ -739,7 +739,7 @@ class _ProfileViewState extends State<ProfileView> {
                   const SizedBox(height: 16),
                   _AdminManageSection(
                     onProductsTap: widget.onManageProductsTap,
-                    onCategoriesTap: widget.onManageCategoriesTap,
+                    // onCategoriesTap: widget.onManageCategoriesTap,
                   ),
                 ],
 
@@ -808,13 +808,13 @@ class _AdminManageSection extends StatelessWidget {
           ),
         if (onProductsTap != null && onCategoriesTap != null)
           const SizedBox(height: 10),
-        if (onCategoriesTap != null)
-          _AdminMenuCard(
-            icon: Icons.category_outlined,
-            title: 'Kelola Kategori',
-            subtitle: 'Tambah, ubah, atau hapus kategori produk',
-            onTap: onCategoriesTap!,
-          ),
+        // if (onCategoriesTap != null)
+        //   _AdminMenuCard(
+        //     icon: Icons.category_outlined,
+        //     title: 'Kelola Kategori',
+        //     subtitle: 'Tambah, ubah, atau hapus kategori produk',
+        //     onTap: onCategoriesTap!,
+        //   ),
       ],
     );
   }
