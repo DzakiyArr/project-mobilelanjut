@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -177,6 +179,14 @@ class MolaStoreApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Mola Mart',
         debugShowCheckedModeBanner: false,
+        scrollBehavior: const MaterialScrollBehavior().copyWith(
+          dragDevices: const {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.mouse,
+            PointerDeviceKind.trackpad,
+            PointerDeviceKind.stylus,
+          },
+        ),
         theme: ThemeData(
           useMaterial3: true,
           scaffoldBackgroundColor: AppPalette.canvas,
