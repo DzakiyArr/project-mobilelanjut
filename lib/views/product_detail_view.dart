@@ -206,7 +206,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     final categoryName = _product.category?.name.trim() ?? '';
     final description = _product.description?.trim() ?? '';
     final hasDescription = description.isNotEmpty;
-    final isLongDescription = description.length > 220;
+    final isLongDescription = description.length > 120;
     final skuText = (_product.sku?.trim().isNotEmpty ?? false)
         ? _product.sku!.trim()
         : '-';
@@ -417,6 +417,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                           hasDescription
                               ? description
                               : 'Belum ada deskripsi untuk produk ini.',
+                          textAlign: TextAlign.justify,
                           maxLines:
                               isLongDescription && !_isDescriptionExpanded
                                   ? 4
