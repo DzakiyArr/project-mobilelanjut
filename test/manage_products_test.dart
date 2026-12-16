@@ -369,10 +369,9 @@ void main() {
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Kelola Produk'), findsOneWidget);
+    expect(find.text('PANEL ADMIN'), findsNothing);
 
-    await tester.ensureVisible(find.text('Kelola Produk'));
-    await tester.tap(find.text('Kelola Produk'));
+    await tester.tap(find.text('Produk'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ManageProductsView), findsOneWidget);
