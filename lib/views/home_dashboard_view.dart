@@ -432,81 +432,42 @@ class _CategoriesStrip extends StatelessWidget {
   final int? selectedCategoryId;
   final ValueChanged<int?> onSelected;
 
-  IconData _iconFor(int? id) => switch (id) {
-        null => Icons.grid_view_rounded,
-        1 => Icons.devices_other_rounded,
-        2 => Icons.checkroom_rounded,
-        3 => Icons.chair_outlined,
-        4 => Icons.watch_outlined,
-        5 => Icons.sports_soccer_outlined,
-        6 => Icons.light_outlined,
-        _ => Icons.category_outlined,
-      };
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 100,
+      height: 40,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final item = categories[index];
           final selected = item.id == selectedCategoryId;
-          return Tooltip(
-            message: item.label,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => onSelected(item.id),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  width: 78,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 8,
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => onSelected(item.id),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? AppPalette.ink : AppPalette.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: selected ? AppPalette.ink : AppPalette.border,
                   ),
-                  decoration: BoxDecoration(
-                    color: selected ? AppPalette.ink : AppPalette.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: selected ? AppPalette.ink : AppPalette.border,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppPalette.mint.withValues(alpha: 0.2)
-                              : AppPalette.canvas,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          _iconFor(item.id),
-                          size: 20,
-                          color: selected ? AppPalette.mint : AppPalette.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        item.label,
-                        maxLines: 2,
-                        softWrap: true,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected ? AppPalette.mint : AppPalette.ink,
-                        ),
-                      ),
-                    ],
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? AppPalette.mint : AppPalette.ink,
                   ),
                 ),
               ),
