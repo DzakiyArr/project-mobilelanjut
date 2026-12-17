@@ -532,10 +532,15 @@ void main() {
 
       expect(find.text('Produk'), findsOneWidget);
 
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('PANEL ADMIN'), findsNothing);
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
       expect(find.text('Kelola Produk'), findsOneWidget);
 
+    await tester.tap(find.text('Produk'));
+    await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Kelola Produk'));
       await tester.tap(find.text('Kelola Produk'));
       await tester.pumpAndSettle();

@@ -13,7 +13,6 @@ import 'widgets/avatar_network_image.dart';
 typedef AvatarFilePicker =
     Future<({Uint8List bytes, String filename})?> Function();
 
-/// Modern, minimalist Profile screen built on `#F3F7F0` and `#A9FFF7`.
 class ProfileView extends StatefulWidget {
   const ProfileView({
     super.key,
@@ -799,102 +798,48 @@ class _AdminManageSection extends StatelessWidget {
             ),
           ),
         ),
-        if (onProductsTap != null)
-          _AdminMenuCard(
-            icon: Icons.inventory_2_outlined,
-            title: 'Kelola Produk',
-            subtitle: 'Tambah, ubah, atau hapus katalog produk',
-            onTap: onProductsTap!,
-          ),
-        if (onProductsTap != null && onCategoriesTap != null)
-          const SizedBox(height: 10),
-        // if (onCategoriesTap != null)
-        //   _AdminMenuCard(
-        //     icon: Icons.category_outlined,
-        //     title: 'Kelola Kategori',
-        //     subtitle: 'Tambah, ubah, atau hapus kategori produk',
-        //     onTap: onCategoriesTap!,
-        //   ),
-      ],
-    );
-  }
-}
-
-class _AdminMenuCard extends StatelessWidget {
-  const _AdminMenuCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Material(
-      color: AppPalette.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(16),
+        Container(
           decoration: BoxDecoration(
+            color: AppPalette.surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppPalette.border),
           ),
-          child: Row(
+          child: Column(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppPalette.mint.withValues(alpha: 0.65),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppPalette.border),
+              if (onProductsTap != null)
+                ListTile(
+                  leading: const Icon(
+                    Icons.inventory_2_outlined,
+                    color: AppPalette.ink,
+                  ),
+                  title: const Text('Kelola Produk'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: onProductsTap,
                 ),
-                child: Icon(
-                  icon,
-                  color: AppPalette.ink,
-                  size: 22,
+
+              if (onProductsTap != null &&
+                  onCategoriesTap != null)
+                const Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: AppPalette.canvas,
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: AppPalette.ink,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppPalette.inkMuted,
-                      ),
-                    ),
-                  ],
+
+              if (onCategoriesTap != null)
+                ListTile(
+                  leading: const Icon(
+                    Icons.category_outlined,
+                    color: AppPalette.ink,
+                  ),
+                  title: const Text('Kelola Kategori'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: onCategoriesTap,
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppPalette.inkMuted,
-              ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

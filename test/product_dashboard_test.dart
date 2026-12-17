@@ -295,10 +295,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Cari produk...'), findsOneWidget);
+      expect(find.text('Promo Mola Mart'), findsNothing);
       expect(find.text('Categories'), findsOneWidget);
       expect(find.text('Fashion'), findsAtLeastNWidgets(1));
+      expect(find.byIcon(Icons.grid_view_rounded), findsNothing);
       final longCategoryLabel = find.text('Makanan dan Minuman');
-      expect(tester.widget<Text>(longCategoryLabel).maxLines, 2);
+      expect(tester.widget<Text>(longCategoryLabel).maxLines, 1);
       expect(find.byIcon(Icons.tune_rounded), findsNothing);
 
       await tester.tap(find.text('Fashion').first);
