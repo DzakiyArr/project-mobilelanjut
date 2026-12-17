@@ -66,14 +66,24 @@ class ApiClient {
     );
   }
 
-  Map<String, String> _headers({String? token, bool isJson = false}) {
+  Map<String, String> _headers({
+    String? token,
+    bool isJson = false,
+  }) {
+    final cleanedToken = token
+        ?.replaceFirst(
+          RegExp(r'^(?:Bearer\s+)+', caseSensitive: false),
+          '',
+        )
+        .trim();
+
     return <String, String>{
       HttpHeaders.acceptHeader: 'application/json',
       'api-key': apiKey,
       if (isJson)
         HttpHeaders.contentTypeHeader: 'application/json; charset=UTF-8',
-      if (token != null && token.trim().isNotEmpty)
-        HttpHeaders.authorizationHeader: 'Bearer ${token.trim()}',
+      if (cleanedToken != null && cleanedToken.isNotEmpty)
+        HttpHeaders.authorizationHeader: 'Bearer $cleanedToken',
     };
   }
 
@@ -147,8 +157,11 @@ class ApiClient {
     }
 
     try {
-      final streamed = await _httpClient.send(request).timeout(timeout);
-      final response = await http.Response.fromStream(streamed);
+      final response = await (() async {
+        final streamed = await _httpClient.send(request);
+        return http.Response.fromStream(streamed);
+      })().timeout(timeout);
+
       return _decodeResponse(response);
     } on ApiException {
       rethrow;
@@ -200,11 +213,25 @@ class ApiClient {
   }
 
   Map<String, dynamic> _decodeResponse(http.Response response) {
-    final body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
+    dynamic body;
+
+    try {
+      body = response.body.isNotEmpty
+          ? jsonDecode(response.body)
+          : null;
+    } on FormatException {
+      throw ApiException(
+        'Respons server tidak dapat dibaca. Silakan coba lagi.',
+        statusCode: response.statusCode,
+      );
+    }
+
     final payload =
         body is Map<String, dynamic> ? body : <String, dynamic>{};
 
-    final ok = response.statusCode >= 200 && response.statusCode < 300;
+    final ok = response.statusCode >= 200 &&
+        response.statusCode < 300;
+
     if (ok && payload['success'] != false) {
       return payload;
     }

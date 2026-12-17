@@ -4,8 +4,8 @@ import '../core/api_client.dart';
 import '../models/login_response.dart';
 import '../models/register_response.dart';
 import '../repositories/auth_repository.dart';
+import '../models/user_profile.dart';
 
-/// ViewModel untuk autentikasi (`POST /login` dan `POST /register`).
 class AuthViewModel extends ChangeNotifier {
   AuthViewModel({required this._repository});
 
@@ -16,6 +16,17 @@ class AuthViewModel extends ChangeNotifier {
 
   bool get isAdmin => (_user?.role ?? '').trim().toLowerCase() == 'admin';
 
+  void restoreUserFromProfile(UserProfile profile) {
+    _user = AuthUser(
+      id: profile.id,
+      name: profile.name,
+      email: profile.email,
+      role: profile.role,
+    );
+
+    notifyListeners();
+  }
+  
   void clearUser({bool notify = false}) {
     _user = null;
     if (notify) notifyListeners();
