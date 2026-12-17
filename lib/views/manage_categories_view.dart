@@ -9,6 +9,7 @@ import '../main.dart';
 import '../models/category_model.dart';
 import '../repositories/profile_repository.dart' show TokenStorage;
 import '../services/category_service.dart';
+import 'widgets/product_network_image.dart';
 
 class ManageCategoriesView extends StatefulWidget {
   final TokenStorage tokenStorage;
@@ -347,17 +348,32 @@ class _ManageCategoriesViewState extends State<ManageCategoriesView> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Card(
                             child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: AppPalette.mint,
-                                backgroundImage: item.imageUrl != null
-                                    ? NetworkImage(item.imageUrl!)
-                                    : null,
-                                child: item.imageUrl == null
-                                    ? const Icon(
-                                        Icons.category,
-                                        color: AppPalette.ink,
-                                      )
-                                    : null,
+                              leading: ClipOval(
+                                child: SizedBox(
+                                  width: 40,
+                                  height: 40,
+                                  child: item.imageUrl != null
+                                      ? buildProductNetworkImage(
+                                          url: item.imageUrl!,
+                                          isSvg: item.imageUrl!
+                                              .toLowerCase()
+                                              .endsWith('.svg'),
+                                          fallback: const ColoredBox(
+                                            color: AppPalette.mint,
+                                            child: Icon(
+                                              Icons.category,
+                                              color: AppPalette.ink,
+                                            ),
+                                          ),
+                                        )
+                                      : const ColoredBox(
+                                          color: AppPalette.mint,
+                                          child: Icon(
+                                            Icons.category,
+                                            color: AppPalette.ink,
+                                          ),
+                                        ),
+                                ),
                               ),
                               title: Text(
                                 item.name,
