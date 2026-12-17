@@ -58,8 +58,27 @@ class AuthViewModel extends ChangeNotifier {
       _user = result.user;
       return true;
     } on ApiException catch (e) {
-      _errorMessage = e.message;
-      _fieldErrors = e.fieldErrors;
+      final isCredentialError = e.isUnauthorized ||
+          (e.statusCode == 422 &&
+              (e.fieldErrors.containsKey('email') ||
+                  e.fieldErrors.containsKey('password')));
+
+      if (isCredentialError) {
+        final message = e.fieldErrors['email'] ??
+            e.fieldErrors['password'] ??
+            'Email atau password tidak sesuai.';
+
+        _errorMessage = null;
+
+        _fieldErrors = {
+          'email': message,
+          'password': message,
+        };
+      } else {
+        _errorMessage = e.message;
+        _fieldErrors = e.fieldErrors;
+      }
+
       return false;
     } on FormatException catch (e) {
       _errorMessage = e.message;
