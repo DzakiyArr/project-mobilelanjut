@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 import '../main.dart';
 import '../models/product.dart';
 import '../repositories/profile_repository.dart' show TokenStorage;
@@ -77,7 +78,9 @@ class _MainShellViewState extends State<MainShellView> {
     if (loggedIn == true || _isAuthenticated) {
       context.read<ProfileViewModel>().loadProfile();
       context.read<CartViewModel>().loadCart();
-      setState(() => _currentIndex = 0);
+      setState(() {
+        _currentIndex = context.read<AuthViewModel>().isAdmin ? 1 : 0;
+      });
     }
   }
 
@@ -137,7 +140,8 @@ class _MainShellViewState extends State<MainShellView> {
     final profileVm = context.watch<ProfileViewModel>();
     final authVm = context.watch<AuthViewModel>();
     final cartVm = context.watch<CartViewModel>();
-    final isAdmin = _isAuthenticated &&
+    final isAdmin =
+        _isAuthenticated &&
         (profileVm.profile != null ? profileVm.isAdmin : authVm.isAdmin);
     final profileIndex = isAdmin ? 3 : 1;
     final safeIndex = (!isAdmin && _currentIndex > 1) ? 1 : _currentIndex;
@@ -196,10 +200,12 @@ class _MainShellViewState extends State<MainShellView> {
                   profileViewModel: profileVm,
                   onPickAvatar: widget.onPickAvatar,
                   onLoggedOut: _handleLoggedOut,
-                  onManageProductsTap:
-                      isAdmin ? () => setState(() => _currentIndex = 1) : null,
-                  onManageCategoriesTap:
-                      isAdmin ? () => setState(() => _currentIndex = 2) : null,
+                  onManageProductsTap: isAdmin
+                      ? () => setState(() => _currentIndex = 1)
+                      : null,
+                  onManageCategoriesTap: isAdmin
+                      ? () => setState(() => _currentIndex = 2)
+                      : null,
                 )
               : _GuestProfileView(
                   onLoginTap: () => _openLogin(),
@@ -249,10 +255,7 @@ class _MainShellViewState extends State<MainShellView> {
               ),
             if (isAdmin)
               const NavigationDestination(
-                icon: Icon(
-                  Icons.category_outlined,
-                  color: AppPalette.inkMuted,
-                ),
+                icon: Icon(Icons.category_outlined, color: AppPalette.inkMuted),
                 selectedIcon: Icon(
                   Icons.category_rounded,
                   color: AppPalette.ink,

@@ -4,7 +4,6 @@ import '../core/api_client.dart';
 import '../models/user_profile.dart';
 import '../services/profile_service.dart';
 
-/// Persists the Sanctum Bearer token across sessions.
 abstract class TokenStorage {
   Future<String?> readToken();
   Future<void> saveToken(String token);
@@ -24,7 +23,20 @@ class SharedPrefsTokenStorage implements TokenStorage {
   @override
   Future<void> saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, token.trim());
+
+    final cleaned = token
+        .replaceFirst(
+          RegExp(r'^Bearer\s+', caseSensitive: false),
+          '',
+        )
+        .trim();
+
+    if (cleaned.isEmpty) {
+      await prefs.remove(_key);
+      return;
+    }
+
+    await prefs.setString(_key, cleaned);
   }
 
   @override
@@ -34,7 +46,6 @@ class SharedPrefsTokenStorage implements TokenStorage {
   }
 }
 
-/// Repository coordinating token storage and profile API operations.
 class ProfileRepository {
   ProfileRepository({
     required this._service,
@@ -46,10 +57,8 @@ class ProfileRepository {
 
   Future<String?> getSavedToken() => _tokenStorage.readToken();
 
-  Future<void> saveToken(String token) async {
-    final cleaned =
-        token.replaceFirst(RegExp(r'^Bearer\s+', caseSensitive: false), '').trim();
-    await _tokenStorage.saveToken(cleaned);
+  Future<void> saveToken(String token) {
+    return _tokenStorage.saveToken(token);
   }
 
   Future<void> clearToken() => _tokenStorage.clearToken();

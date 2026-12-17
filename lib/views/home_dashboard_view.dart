@@ -527,6 +527,7 @@ class _PromoBanner extends StatelessWidget {
   }
 }
 
+
 class _CategoriesStrip extends StatelessWidget {
   const _CategoriesStrip({
     required this.categories,
@@ -549,77 +550,138 @@ class _CategoriesStrip extends StatelessWidget {
         _ => Icons.category_outlined,
       };
 
+  Widget _buildCategoryCard(
+    BuildContext context,
+    DashboardCategoryOption item,
+  ) {
+    final selected = item.id == selectedCategoryId;
+
+    return Tooltip(
+      message: item.label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => onSelected(item.id),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 6,
+              vertical: 8,
+            ),
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppPalette.ink
+                  : AppPalette.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected
+                    ? AppPalette.ink
+                    : AppPalette.border,
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? AppPalette.mint.withValues(alpha: 0.2)
+                        : AppPalette.canvas,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    _iconFor(item.id),
+                    size: 20,
+                    color: selected
+                        ? AppPalette.mint
+                        : AppPalette.ink,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  item.label,
+                  maxLines: 2,
+                  softWrap: true,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: selected
+                        ? AppPalette.mint
+                        : AppPalette.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 100,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final item = categories[index];
-          final selected = item.id == selectedCategoryId;
-          return Tooltip(
-            message: item.label,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => onSelected(item.id),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  width: 78,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? AppPalette.ink : AppPalette.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: selected ? AppPalette.ink : AppPalette.border,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppPalette.mint.withValues(alpha: 0.2)
-                              : AppPalette.canvas,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          _iconFor(item.id),
-                          size: 20,
-                          color: selected ? AppPalette.mint : AppPalette.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        item.label,
-                        maxLines: 2,
-                        softWrap: true,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected ? AppPalette.mint : AppPalette.ink,
+    const double cardMinWidth = 78;
+    const double gap = 10;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gaps = categories.isEmpty
+            ? 0
+            : categories.length - 1;
+
+        final requiredWidth =
+            categories.length * cardMinWidth +
+            gaps * gap;
+
+        final canExpand =
+            categories.length > 1 &&
+            constraints.maxWidth >= requiredWidth;
+
+        return SizedBox(
+          height: 100,
+          child: canExpand
+
+              ? Row(
+                  children: [
+                    for (int i = 0;
+                        i < categories.length;
+                        i++) ...[
+                      if (i > 0)
+                        const SizedBox(width: gap),
+
+                      Expanded(
+                        child: _buildCategoryCard(
+                          context,
+                          categories[i],
                         ),
                       ),
                     ],
-                  ),
+                  ],
+                )
+
+              : ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: categories.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: gap),
+                  itemBuilder: (context, index) {
+                    return SizedBox(
+                      width: cardMinWidth,
+                      child: _buildCategoryCard(
+                        context,
+                        categories[index],
+                      ),
+                    );
+                  },
                 ),
-              ),
-            ),
-          );
-        },
-      ),
+        );
+      },
     );
   }
 }

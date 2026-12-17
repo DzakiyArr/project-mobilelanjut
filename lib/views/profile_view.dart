@@ -739,7 +739,7 @@ class _ProfileViewState extends State<ProfileView> {
                   const SizedBox(height: 16),
                   _AdminManageSection(
                     onProductsTap: widget.onManageProductsTap,
-                    // onCategoriesTap: widget.onManageCategoriesTap,
+                    onCategoriesTap: widget.onManageCategoriesTap,
                   ),
                 ],
 

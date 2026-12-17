@@ -94,13 +94,20 @@ class UserProfile {
     }
     final profile = data?['profile'] as Map<String, dynamic>?;
 
+    final rawRole = user['role'];
+    if (rawRole is! String || rawRole.trim().isEmpty) {
+      throw const FormatException(
+        'Role pengguna tidak ditemukan pada respons profil.',
+      );
+    }
+
     final rawId = user['id'];
     return UserProfile(
       id: rawId is int ? rawId : int.tryParse('$rawId') ?? 0,
       name: (user['name'] as String?) ?? '',
       email: (user['email'] as String?) ?? '',
       phone: user['phone']?.toString(),
-      role: (user['role'] as String?) ?? 'customer',
+      role: rawRole.trim(),
       fullName: profile?['full_name'] as String?,
       gender: profile?['gender'] as String?,
       birthDate: _normalizeBirthDate(profile?['birth_date'] as String?),

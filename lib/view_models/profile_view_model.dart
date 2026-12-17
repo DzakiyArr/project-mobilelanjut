@@ -4,7 +4,6 @@ import '../core/api_client.dart';
 import '../models/user_profile.dart';
 import '../repositories/profile_repository.dart';
 
-/// ViewModel for Profile (`GET /profile`) and Edit Profile (`PUT /profile`).
 class ProfileViewModel extends ChangeNotifier {
   ProfileViewModel({required this._repository});
 

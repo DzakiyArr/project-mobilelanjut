@@ -61,7 +61,7 @@ void main() {
   test('GET /profile and PUT /profile send api-key + Bearer token', () async {
     late http.Request lastReq;
     final service = ProfileService(
-      apiClient: ApiClient(
+      ApiClient(
         httpClient: MockClient((req) async {
           lastReq = req;
           return http.Response(jsonEncode(_profileResponse()), 200);
@@ -93,7 +93,7 @@ void main() {
       () async {
     late http.BaseRequest captured;
     final service = ProfileService(
-      apiClient: ApiClient(
+      ApiClient(
         httpClient: MockClient.streaming((req, body) async {
           captured = req;
           await body.drain<void>();
