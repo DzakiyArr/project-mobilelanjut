@@ -4,6 +4,7 @@ import '../main.dart';
 import '../models/product.dart';
 import 'widgets/cart_badge_icon.dart';
 import 'widgets/product_card.dart';
+import 'product_description_view.dart';
 
 class ProductDetailView extends StatefulWidget {
   const ProductDetailView({
@@ -31,7 +32,6 @@ class _ProductDetailViewState extends State<ProductDetailView> {
   late Product _product;
   late int _quantity;
   bool _isRefreshing = false;
-  bool _isDescriptionExpanded = false;
 
   @override
   void initState() {
@@ -93,7 +93,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       widget.onCartTap!();
       return;
     }
-    _showMessage('Fitur keranjang segera hadir.');
+    _showMessage('Halaman keranjang tidak tersedia.');
   }
 
   void _handleAddToCart() {
@@ -108,9 +108,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
       return;
     }
 
-    _showMessage(
-      '$_quantity x ${_product.name} — fitur keranjang segera hadir.',
-    );
+    _showMessage('Gagal menghubungkan fitur keranjang.');
   }
 
   void _decrementQuantity() {
@@ -206,7 +204,7 @@ class _ProductDetailViewState extends State<ProductDetailView> {
     final categoryName = _product.category?.name.trim() ?? '';
     final description = _product.description?.trim() ?? '';
     final hasDescription = description.isNotEmpty;
-    final isLongDescription = description.length > 120;
+    final isLongDescription = description.length > 20;
     final skuText = (_product.sku?.trim().isNotEmpty ?? false)
         ? _product.sku!.trim()
         : '-';
@@ -417,15 +415,11 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                           hasDescription
                               ? description
                               : 'Belum ada deskripsi untuk produk ini.',
+                          maxLines: isLongDescription ? 4 : null,
+                          overflow: isLongDescription
+                              ? TextOverflow.ellipsis
+                              : null,
                           textAlign: TextAlign.justify,
-                          maxLines:
-                              isLongDescription && !_isDescriptionExpanded
-                                  ? 4
-                                  : null,
-                          overflow:
-                              isLongDescription && !_isDescriptionExpanded
-                                  ? TextOverflow.ellipsis
-                                  : null,
                           style: textTheme.bodyMedium?.copyWith(
                             color: hasDescription
                                 ? AppPalette.ink
@@ -437,10 +431,14 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                           const SizedBox(height: 8),
                           TextButton(
                             onPressed: () {
-                              setState(() {
-                                _isDescriptionExpanded =
-                                    !_isDescriptionExpanded;
-                              });
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ProductDescriptionView(
+                                    productName: _product.name,
+                                    description: description,
+                                  ),
+                                ),
+                              );
                             },
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
@@ -448,11 +446,9 @@ class _ProductDetailViewState extends State<ProductDetailView> {
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               foregroundColor: AppPalette.ink,
                             ),
-                            child: Text(
-                              _isDescriptionExpanded
-                                  ? 'Tampilkan lebih sedikit'
-                                  : 'Baca selengkapnya',
-                              style: const TextStyle(
+                            child: const Text(
+                              'Baca selengkapnya',
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
                               ),

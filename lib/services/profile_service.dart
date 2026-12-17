@@ -3,9 +3,10 @@ import 'package:http_parser/http_parser.dart';
 import '../core/api_client.dart';
 import '../models/user_profile.dart';
 
-/// Service calling Mola Store Profile REST endpoints.
 class ProfileService {
-  ProfileService({required this._apiClient});
+  ProfileService(this._apiClient);
+
+  final ApiClient _apiClient;
 
   static const int maxAvatarBytes = 2 * 1024 * 1024;
   static const List<String> allowedAvatarExt = <String>[
@@ -15,19 +16,15 @@ class ProfileService {
     'webp',
   ];
 
-  final ApiClient _apiClient;
-
   Future<void> logout(String token) async {
     await _apiClient.post('/logout', token: token);
   }
 
-  /// `GET /profile` with `api-key` + `Authorization: Bearer {token}`.
   Future<UserProfile> fetchProfile(String token) async {
     final json = await _apiClient.get('/profile', token: token);
     return UserProfile.fromApiJson(json);
   }
 
-  /// `PUT /profile` with partial JSON body and `api-key` + `Authorization`.
   Future<({UserProfile? profile, String message})> updateProfile({
     required String token,
     required UpdateProfileRequest request,
@@ -45,9 +42,6 @@ class ProfileService {
     );
   }
 
-  /// Validates avatar bytes and filename before preview or upload.
-  ///
-  /// Returns `null` when valid, or a user-facing Indonesian error message.
   static String? validateAvatarFile(Uint8List fileBytes, String filename) {
     if (fileBytes.isEmpty) {
       return 'File avatar tidak boleh kosong.';
@@ -65,7 +59,6 @@ class ProfileService {
     return null;
   }
 
-  /// Uploads avatar via `POST /profile/avatar` (JPG/JPEG/PNG/WEBP, max 2 MB).
   Future<({UserProfile? profile, String message})> uploadAvatar({
     required String token,
     required Uint8List fileBytes,
@@ -99,7 +92,6 @@ class ProfileService {
     );
   }
 
-  /// `DELETE /profile/avatar`.
   Future<String> deleteAvatar(String token) async {
     final json = await _apiClient.delete('/profile/avatar', token: token);
     return (json['message'] as String?) ?? 'Foto profil berhasil dihapus.';

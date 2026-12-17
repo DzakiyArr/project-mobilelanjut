@@ -13,18 +13,21 @@ import 'widgets/avatar_network_image.dart';
 typedef AvatarFilePicker =
     Future<({Uint8List bytes, String filename})?> Function();
 
-/// Modern, minimalist Profile screen built on `#F3F7F0` and `#A9FFF7`.
 class ProfileView extends StatefulWidget {
   const ProfileView({
     super.key,
     required this.profileViewModel,
     this.onPickAvatar,
     this.onLoggedOut,
+    this.onManageProductsTap,
+    this.onManageCategoriesTap,
   });
 
   final ProfileViewModel profileViewModel;
   final AvatarFilePicker? onPickAvatar;
   final VoidCallback? onLoggedOut;
+  final VoidCallback? onManageProductsTap;
+  final VoidCallback? onManageCategoriesTap;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -729,6 +732,16 @@ class _ProfileViewState extends State<ProfileView> {
                   ],
                 ),
 
+                if (profile.role.trim().toLowerCase() == 'admin' &&
+                    (widget.onManageProductsTap != null ||
+                        widget.onManageCategoriesTap != null)) ...[
+                  const SizedBox(height: 16),
+                  _AdminManageSection(
+                    onProductsTap: widget.onManageProductsTap,
+                    onCategoriesTap: widget.onManageCategoriesTap,
+                  ),
+                ],
+
                 const SizedBox(height: 28),
 
                 Center(
@@ -754,6 +767,79 @@ class _ProfileViewState extends State<ProfileView> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AdminManageSection extends StatelessWidget {
+  const _AdminManageSection({
+    this.onProductsTap,
+    this.onCategoriesTap,
+  });
+
+  final VoidCallback? onProductsTap;
+  final VoidCallback? onCategoriesTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            'PANEL ADMIN',
+            style: textTheme.labelSmall?.copyWith(
+              color: AppPalette.inkMuted,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.9,
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: AppPalette.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppPalette.border),
+          ),
+          child: Column(
+            children: [
+              if (onProductsTap != null)
+                ListTile(
+                  leading: const Icon(
+                    Icons.inventory_2_outlined,
+                    color: AppPalette.ink,
+                  ),
+                  title: const Text('Kelola Produk'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: onProductsTap,
+                ),
+
+              if (onProductsTap != null &&
+                  onCategoriesTap != null)
+                const Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: AppPalette.canvas,
+                ),
+
+              if (onCategoriesTap != null)
+                ListTile(
+                  leading: const Icon(
+                    Icons.category_outlined,
+                    color: AppPalette.ink,
+                  ),
+                  title: const Text('Kelola Kategori'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: onCategoriesTap,
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

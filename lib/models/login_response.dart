@@ -32,19 +32,25 @@ class LoginResponse {
 
   factory LoginResponse.fromApiJson(Map<String, dynamic> json) {
     final data = json['data'];
+
     if (data is! Map<String, dynamic>) {
       throw const FormatException('Respons login tidak valid.');
     }
+
     final user = data['user'];
     final token = data['token'];
-    if (user is! Map<String, dynamic> || token is! String || token.isEmpty) {
+
+    if (user is! Map<String, dynamic> ||
+        token is! String ||
+        token.trim().isEmpty) {
       throw const FormatException(
         'Respons login tidak memuat data pengguna atau token.',
       );
     }
+
     return LoginResponse(
       user: AuthUser.fromJson(user),
-      token: token,
+      token: token.trim(),
       message: (json['message'] as String?) ?? 'Login berhasil.',
     );
   }
